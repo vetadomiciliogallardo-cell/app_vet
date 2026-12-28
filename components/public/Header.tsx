@@ -8,11 +8,10 @@ import { useStore } from "@/lib/store";
 import { waLink } from "@/lib/dates";
 
 const LINKS = [
+  { href: "#inicio", label: "Inicio" },
   { href: "#servicios", label: "Servicios" },
-  { href: "#cobertura", label: "Cobertura" },
   { href: "#horarios", label: "Horarios" },
-  { href: "#trabajos", label: "Trabajos" },
-  { href: "#testimonios", label: "Testimonios" },
+  { href: "#cobertura", label: "Cobertura" },
   { href: "#agendar", label: "Agendar" },
   { href: "#contacto", label: "Contacto" },
 ];

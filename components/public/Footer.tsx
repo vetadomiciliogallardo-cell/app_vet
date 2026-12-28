@@ -22,7 +22,7 @@ export default function Footer() {
   }, [hydrate]);
 
   return (
-    <footer className="bg-deep text-mist">
+    <footer id="contacto" className="scroll-mt-20 bg-deep text-mist">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-6 py-16 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <Logo tone="white" />

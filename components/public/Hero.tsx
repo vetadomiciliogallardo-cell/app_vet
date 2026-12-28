@@ -3,17 +3,23 @@
 import { useEffect, useState } from "react";
 import { WhatsappLogo, ArrowRight, MapPin, Clock, ShieldCheck } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
-import { waLink } from "@/lib/dates";
+import { waLink, clp } from "@/lib/dates";
 
 export default function Hero() {
   const hydrate = useStore((s) => s.hydrate);
   const whatsapp = useStore((s) => s.settings.contact.whatsapp);
+  const services = useStore((s) => s.settings.services);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     hydrate();
     setMounted(true);
   }, [hydrate]);
+
+  const prices = services
+    .map((s) => Number(s.price))
+    .filter((p) => Number.isFinite(p) && p > 0);
+  const minPrice = prices.length > 0 ? Math.min(...prices) : null;
 
   return (
     <section className="relative overflow-hidden bg-mint">
@@ -67,11 +73,11 @@ export default function Hero() {
               className="block rounded-xl border border-border bg-white/70 p-3.5 transition-colors hover:border-brand hover:bg-mint/40"
             >
               <dt className="flex items-center gap-1.5 text-xs font-medium text-sage">
-                 <Clock className="size-3.5" weight="duotone" />
-                 Visitas
+                <Clock className="size-3.5" weight="duotone" />
+                Visitas
               </dt>
               <dd className="mt-1 font-display text-lg font-bold text-ink">
-                 {mounted ? "Lunes a Sábados" : "Lunes a Sábados "}
+                {mounted ? "Lunes a Sábados" : "Lunes a Sábados "}
               </dd>
             </a>
             <a
@@ -89,7 +95,7 @@ export default function Hero() {
                 Desde
               </dt>
               <dd className="mt-1 font-display text-lg font-bold text-ink">
-                $12.000
+                {mounted && minPrice !== null ? clp(minPrice) : "—"}
               </dd>
             </div>
           </dl>
