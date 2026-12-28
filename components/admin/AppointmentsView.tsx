@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Trash } from "@phosphor-icons/react";
+import { PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useData } from "@/lib/store";
 import { formatDate } from "@/lib/hours";
 import {
   STATUS_LABEL,
   SPECIES_LABEL,
+  type Appointment,
   type AppointmentStatus,
+  type Species,
 } from "@/lib/types";
 
 const STATUSES: AppointmentStatus[] = [
@@ -26,9 +28,13 @@ const TONE: Record<AppointmentStatus, string> = {
 
 export default function AppointmentsView({ query }: { query: string }) {
   const appointments = useData((s) => s.appointments);
+  const settings = useData((s) => s.settings);
   const setStatus = useData((s) => s.setAppointmentStatus);
+  const updateAppointment = useData((s) => s.updateAppointment);
   const remove = useData((s) => s.removeAppointment);
+
   const [filter, setFilter] = useState<"todas" | AppointmentStatus>("todas");
+  const [editing, setEditing] = useState<Appointment | null>(null);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -44,6 +50,24 @@ export default function AppointmentsView({ query }: { query: string }) {
       )
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   }, [appointments, filter, query]);
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const service = settings.services.find((s) => s.name === editing.service);
+    const comuna = settings.comunas.find((c) => c.name === editing.comuna);
+    const price = service?.price ?? editing.price;
+    const fee = comuna?.fee ?? editing.fee;
+    updateAppointment(editing.id, {
+      ...editing,
+      serviceId: service?.id ?? editing.serviceId,
+      serviceName: editing.service,
+      price,
+      fee,
+      total: price + fee,
+    });
+    setEditing(null);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -134,14 +158,24 @@ export default function AppointmentsView({ query }: { query: string }) {
                     </div>
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => remove(a.id)}
-                      aria-label={`Eliminar cita ${a.code}`}
-                      className="inline-grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"
-                    >
-                      <Trash size={17} weight="duotone" />
-                    </button>
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ ...a })}
+                        aria-label={`Editar cita ${a.code}`}
+                        className="inline-grid h-9 w-9 place-items-center rounded-full bg-support text-brand transition-colors hover:bg-brand hover:text-white"
+                      >
+                        <PencilSimple size={17} weight="duotone" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(a.id)}
+                        aria-label={`Eliminar cita ${a.code}`}
+                        className="inline-grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"
+                      >
+                        <Trash size={17} weight="duotone" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -156,6 +190,183 @@ export default function AppointmentsView({ query }: { query: string }) {
           </table>
         </div>
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-[600px] rounded-[28px] bg-white p-6 shadow-xl ring-1 ring-support">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-display text-[22px] font-bold text-ink">
+                  Editar cita {editing.code}
+                </h3>
+                <p className="text-[13px] text-sage">
+                  Los cambios se guardan directamente en Supabase.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="grid h-9 w-9 place-items-center rounded-full bg-mint text-sage hover:text-ink"
+              >
+                <X size={18} weight="bold" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Dueño</span>
+                <input
+                  value={editing.owner}
+                  onChange={(e) => setEditing({ ...editing, owner: e.target.value })}
+                  required
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Teléfono</span>
+                <input
+                  value={editing.phone}
+                  onChange={(e) => setEditing({ ...editing, phone: e.target.value })}
+                  required
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Mascota</span>
+                <input
+                  value={editing.pet}
+                  onChange={(e) => setEditing({ ...editing, pet: e.target.value })}
+                  required
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Especie</span>
+                <select
+                  value={editing.species}
+                  onChange={(e) =>
+                    setEditing({ ...editing, species: e.target.value as Species })
+                  }
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                >
+                  <option value="perro">Perro</option>
+                  <option value="gato">Gato</option>
+                  <option value="otro">Otro</option>
+                </select>
+              </label>
+
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Servicio</span>
+                <select
+                  value={editing.service}
+                  onChange={(e) => setEditing({ ...editing, service: e.target.value })}
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                >
+                  {settings.services.map((s) => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Fecha</span>
+                <input
+                  type="date"
+                  value={editing.date}
+                  onChange={(e) => setEditing({ ...editing, date: e.target.value })}
+                  required
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Hora</span>
+                <input
+                  type="time"
+                  value={editing.time}
+                  onChange={(e) => setEditing({ ...editing, time: e.target.value })}
+                  required
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Comuna</span>
+                <select
+                  value={editing.comuna}
+                  onChange={(e) => setEditing({ ...editing, comuna: e.target.value })}
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                >
+                  {settings.comunas.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Estado</span>
+                <select
+                  value={editing.status}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      status: e.target.value as AppointmentStatus,
+                    })
+                  }
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Dirección</span>
+                <input
+                  value={editing.address}
+                  onChange={(e) => setEditing({ ...editing, address: e.target.value })}
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">Notas</span>
+                <input
+                  value={editing.notes}
+                  onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                />
+              </label>
+
+              <div className="mt-2 flex items-center justify-end gap-3 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-sage hover:text-ink"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-brand px-6 py-2.5 text-[14px] font-semibold text-white hover:bg-brand-soft"
+                >
+                  Guardar cambios
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

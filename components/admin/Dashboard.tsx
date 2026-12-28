@@ -12,7 +12,14 @@ import { useData, stockState } from "@/lib/store";
 import { todayISO, formatShortDate } from "@/lib/hours";
 import { STATUS_LABEL, type AppointmentStatus } from "@/lib/types";
 
-type Tab = "dashboard" | "citas" | "pacientes" | "inventario";
+type Tab =
+  | "dashboard"
+  | "citas"
+  | "pacientes"
+  | "inventario"
+  | "comunas"
+  | "servicios"
+  | "horarios";
 
 const SPARK = [
   [40, 62, 48, 70, 55, 82, 66],
@@ -43,6 +50,13 @@ export default function Dashboard({ onNavigate }: { onNavigate: (t: Tab) => void
   const today = todayISO();
   const todays = useMemo(
     () => appointments.filter((a) => a.date === today),
+    [appointments, today]
+  );
+  const upcoming = useMemo(
+    () =>
+      appointments
+        .filter((a) => a.date >= today && a.status !== "cancelada")
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
     [appointments, today]
   );
   const lowStock = useMemo(
@@ -129,7 +143,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (t: Tab) => void
         <section className="rounded-[24px] bg-white p-5 ring-1 ring-support">
           <div className="flex items-center justify-between gap-4">
             <h2 className="font-display text-[20px] font-bold tracking-tight text-ink">
-              Agenda de hoy
+              Agenda de hoy y próximas citas
             </h2>
             <button
               type="button"
@@ -140,42 +154,43 @@ export default function Dashboard({ onNavigate }: { onNavigate: (t: Tab) => void
             </button>
           </div>
 
-          {todays.length === 0 ? (
+          {upcoming.length === 0 ? (
             <p className="mt-6 rounded-2xl bg-mint p-5 text-[15px] text-sage">
-              No hay citas agendadas para hoy. Agenda una desde el sitio público.
+              No hay citas agendadas para hoy ni próximas fechas.
             </p>
           ) : (
             <ul className="mt-4 flex flex-col">
-              {[...todays]
-                .sort((a, b) => a.time.localeCompare(b.time))
-                .map((a, i) => (
-                  <li
-                    key={a.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 ${
-                      i % 2 === 1 ? "bg-mint" : "bg-white"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-display text-[16px] font-semibold text-ink">
-                        {a.pet}{" "}
-                        <span className="font-sans text-[14px] font-normal text-sage">
-                          · {a.owner}
-                        </span>
-                      </p>
-                      <p className="text-[14px] text-sage">{a.service}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-[14px] font-semibold tabular-nums text-brand">
-                        {a.time}
+              {upcoming.map((a, i) => (
+                <li
+                  key={a.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 ${
+                    i % 2 === 1 ? "bg-mint" : "bg-white"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="font-display text-[16px] font-semibold text-ink">
+                      {a.pet}{" "}
+                      <span className="font-sans text-[14px] font-normal text-sage">
+                        · {a.owner}
                       </span>
-                      <span
-                        className={`rounded-full px-3 py-1 text-[13px] font-semibold ${statusTone[a.status]}`}
-                      >
-                        {STATUS_LABEL[a.status]}
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                    </p>
+                    <p className="text-[14px] text-sage">{a.service}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-full bg-mint px-2.5 py-1 text-[13px] font-medium text-sage ring-1 ring-support">
+                      {a.date === today ? "Hoy" : formatShortDate(a.date)}
+                    </span>
+                    <span className="text-[14px] font-semibold tabular-nums text-brand">
+                      {a.time}
+                    </span>
+                    <span
+                      className={`rounded-full px-3 py-1 text-[13px] font-semibold ${statusTone[a.status]}`}
+                    >
+                      {STATUS_LABEL[a.status]}
+                    </span>
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </section>

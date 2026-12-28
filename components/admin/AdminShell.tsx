@@ -10,6 +10,9 @@ import {
   MagnifyingGlass,
   SignOut,
   ArrowLeft,
+  MapPin,
+  Stethoscope,
+  Clock,
 } from "@phosphor-icons/react";
 import { Logo } from "@/components/Logo";
 import { useData } from "@/lib/store";
@@ -18,12 +21,18 @@ import Dashboard from "@/components/admin/Dashboard";
 import AppointmentsView from "@/components/admin/AppointmentsView";
 import PatientsView from "@/components/admin/PatientsView";
 import InventoryView from "@/components/admin/InventoryView";
-import { MapPin } from "@phosphor-icons/react";
 import ComunasView from "@/components/admin/ComunasView";
-import { Stethoscope } from "@phosphor-icons/react";
 import ServicesView from "@/components/admin/ServicesView";
+import HoursView from "@/components/admin/HoursView";
 
-type Tab = "dashboard" | "citas" | "pacientes" | "inventario" | "comunas" | "servicios";
+type Tab =
+  | "dashboard"
+  | "citas"
+  | "pacientes"
+  | "inventario"
+  | "comunas"
+  | "servicios"
+  | "horarios";
 
 const NAV: { id: Tab; label: string; Icon: typeof SquaresFour }[] = [
   { id: "dashboard", label: "Dashboard", Icon: SquaresFour },
@@ -32,6 +41,7 @@ const NAV: { id: Tab; label: string; Icon: typeof SquaresFour }[] = [
   { id: "inventario", label: "Inventario", Icon: Package },
   { id: "comunas", label: "Comunas", Icon: MapPin },
   { id: "servicios", label: "Servicios", Icon: Stethoscope },
+  { id: "horarios", label: "Horarios", Icon: Clock },
 ];
 
 const SESSION_KEY = "vetcare:session";
@@ -42,11 +52,14 @@ export default function AdminShell() {
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>("dashboard");
   const [query, setQuery] = useState("");
+  const [userName, setUserName] = useState("Dra. Claudia Gallardo");
 
   useEffect(() => {
     hydrate();
     try {
       if (sessionStorage.getItem(SESSION_KEY) === "1") setAuthed(true);
+      const savedUser = sessionStorage.getItem("vetadomicilio:user");
+      if (savedUser) setUserName(savedUser);
     } catch {
       /* sin sesión */
     }
@@ -57,6 +70,8 @@ export default function AdminShell() {
     setAuthed(true);
     try {
       sessionStorage.setItem(SESSION_KEY, "1");
+      const savedUser = sessionStorage.getItem("vetadomicilio:user");
+      if (savedUser) setUserName(savedUser);
     } catch {
       /* ignorar */
     }
@@ -66,6 +81,7 @@ export default function AdminShell() {
     setAuthed(false);
     try {
       sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem("vetadomicilio:user");
     } catch {
       /* ignorar */
     }
@@ -116,10 +132,10 @@ export default function AdminShell() {
         <div className="mt-auto hidden flex-col gap-3 lg:flex">
           <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
             <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-mist">
-              Sesión demo
+              Sesión activa
             </p>
-            <p className="mt-1.5 text-[15px] font-semibold text-white">Dra. Claudia Gallardo</p>
-            <p className="text-[13px] text-mist/80">Administradora</p>
+            <p className="mt-1.5 text-[15px] font-semibold text-white">{userName}</p>
+            <p className="text-[13px] text-mist/80">Administración</p>
           </div>
           <button
             type="button"
@@ -171,6 +187,7 @@ export default function AdminShell() {
           {tab === "inventario" && <InventoryView query={query} />}
           {tab === "comunas" && <ComunasView query={query} />}
           {tab === "servicios" && <ServicesView query={query} />}
+          {tab === "horarios" && <HoursView />}
         </main>
       </div>
     </div>

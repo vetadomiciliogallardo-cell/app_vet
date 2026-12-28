@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle, PawPrint } from "@phosphor-icons/react";
-import { SERVICE_NAMES, TIME_SLOTS, type Appointment, type Species } from "@/lib/types";
+import { type Appointment, type Species } from "@/lib/types";
 import { formatDate, todayISO } from "@/lib/hours";
 import { clp } from "@/lib/dates";
 import { useData } from "@/lib/store";
@@ -22,20 +22,20 @@ interface FormState {
   reference: string;
 }
 
-const EMPTY: FormState = {
-  owner: "",
-  phone: "",
-  pet: "",
-  species: "perro",
-  service: SERVICE_NAMES[0],
-  date: "",
-  time: "",
-  notes: "",
-  comuna: "",
-  address: "",
-  unit: "",
-  reference: "",
-};
+function buildSlots(open: string, close: string, stepMinutes: number): string[] {
+  const [oh, om] = open.split(":").map(Number);
+  const [ch, cm] = close.split(":").map(Number);
+  if (Number.isNaN(oh) || Number.isNaN(ch)) return [];
+  const start = oh * 60 + (om || 0);
+  const end = ch * 60 + (cm || 0);
+  const slots: string[] = [];
+  for (let t = start; t < end; t += stepMinutes) {
+    const h = String(Math.floor(t / 60)).padStart(2, "0");
+    const m = String(t % 60).padStart(2, "0");
+    slots.push(`${h}:${m}`);
+  }
+  return slots;
+}
 
 export default function BookingSection() {
   const hydrate = useData((s) => s.hydrate);
@@ -43,7 +43,22 @@ export default function BookingSection() {
   const appointments = useData((s) => s.appointments);
   const settings = useData((s) => s.settings);
 
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const serviceOptions = settings.services.map((s) => s.name);
+
+  const [form, setForm] = useState<FormState>({
+    owner: "",
+    phone: "",
+    pet: "",
+    species: "perro",
+    service: serviceOptions[0] ?? "",
+    date: "",
+    time: "",
+    notes: "",
+    comuna: "",
+    address: "",
+    unit: "",
+    reference: "",
+  });
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [confirmed, setConfirmed] = useState<Appointment | null>(null);
   const [minDate, setMinDate] = useState("");
@@ -62,6 +77,33 @@ export default function BookingSection() {
     );
   }, [appointments, form.date]);
 
+  const isBlockedDate = useMemo(() => {
+    if (!form.date) return false;
+    return settings.blockedDates.some((b) => b.date === form.date);
+  }, [settings.blockedDates, form.date]);
+
+  const availableSlots = useMemo(() => {
+    if (!form.date || isBlockedDate) return [];
+    const [y, m, d] = form.date.split("-").map(Number);
+    const weekday = new Date(y, (m || 1) - 1, d || 1).getDay();
+    const dayCfg = settings.days.find((dc) => dc.weekday === weekday);
+    if (!dayCfg || !dayCfg.enabled) return [];
+
+    const all = buildSlots(dayCfg.open, dayCfg.close, dayCfg.slot || 60);
+
+    // Si la fecha elegida es hoy, solo mostrar desde la hora actual en adelante
+    if (form.date === todayISO()) {
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      return all.filter((slot) => {
+        const [sh, sm] = slot.split(":").map(Number);
+        return sh * 60 + (sm || 0) > nowMinutes;
+      });
+    }
+
+    return all;
+  }, [form.date, isBlockedDate, settings.days]);
+
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
@@ -78,6 +120,7 @@ export default function BookingSection() {
     if (!form.address.trim())
       e.address = "Indica la calle y número del domicilio.";
     if (!form.date) e.date = "Elige una fecha.";
+    if (isBlockedDate) e.date = "No hay atención en esa fecha.";
     if (!form.time) e.time = "Elige una hora disponible.";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -115,7 +158,20 @@ export default function BookingSection() {
       time: form.time,
     });
     setConfirmed(created);
-    setForm(EMPTY);
+    setForm({
+      owner: "",
+      phone: "",
+      pet: "",
+      species: "perro",
+      service: serviceOptions[0] ?? "",
+      date: "",
+      time: "",
+      notes: "",
+      comuna: "",
+      address: "",
+      unit: "",
+      reference: "",
+    });
   };
 
   return (
@@ -190,7 +246,7 @@ export default function BookingSection() {
                     onChange={(e) => set("service", e.target.value)}
                     className={inputCls(!!errors.service)}
                   >
-                    {SERVICE_NAMES.map((name) => (
+                    {serviceOptions.map((name) => (
                       <option key={name} value={name}>
                         {name}
                       </option>
@@ -215,10 +271,19 @@ export default function BookingSection() {
                   <select
                     value={form.time}
                     onChange={(e) => set("time", e.target.value)}
+                    disabled={!form.date || availableSlots.length === 0}
                     className={inputCls(!!errors.time)}
                   >
-                    <option value="">Selecciona una hora</option>
-                    {TIME_SLOTS.map((slot) => (
+                    <option value="">
+                      {!form.date
+                        ? "Elige una fecha primero"
+                        : isBlockedDate
+                          ? "Fecha sin atención"
+                          : availableSlots.length === 0
+                            ? "Sin horarios disponibles"
+                            : "Selecciona una hora"}
+                    </option>
+                    {availableSlots.map((slot) => (
                       <option key={slot} value={slot} disabled={takenSlots.has(slot)}>
                         {slot}
                         {takenSlots.has(slot) ? " · ocupado" : ""}
@@ -310,7 +375,7 @@ export default function BookingSection() {
                 },
                 {
                   t: "Te informamos",
-                  d: "Te contactamos cuando vallamos a tu domicilio.",
+                  d: "Te contactamos cuando vayamos a tu domicilio.",
                 },
               ].map((step, i) => (
                 <li key={step.t} className="flex gap-4">
