@@ -72,7 +72,6 @@ interface Store extends Data {
   resetDemo: () => void;
 }
 
-// Funciones auxiliares para sincronizar con Supabase
 async function upsertRow(table: string, id: string, data: unknown) {
   await supabase.from(table).upsert({ id, data });
 }
@@ -82,7 +81,11 @@ async function deleteRow(table: string, id: string) {
 }
 
 export const useStore = create<Store>((set, get) => ({
-  ...seedData(),
+  appointments: [],
+  records: [],
+  supplies: [],
+  patients: [],
+  settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
   hydrated: false,
   authed: false,
 
@@ -109,25 +112,21 @@ export const useStore = create<Store>((set, get) => ({
         supabase.from("app_settings").select("data").eq("id", "default").maybeSingle(),
       ]);
 
-      const appointments =
-        apptsRes.data && apptsRes.data.length > 0
-          ? apptsRes.data.map((row) => row.data as Appointment)
-          : fallback.appointments;
+      const appointments = !apptsRes.error && apptsRes.data
+        ? apptsRes.data.map((row) => row.data as Appointment)
+        : [];
 
-      const records =
-        recsRes.data && recsRes.data.length > 0
-          ? recsRes.data.map((row) => row.data as ClinicalRecord)
-          : fallback.records;
+      const records = !recsRes.error && recsRes.data
+        ? recsRes.data.map((row) => row.data as ClinicalRecord)
+        : [];
 
-      const supplies =
-        supsRes.data && supsRes.data.length > 0
-          ? supsRes.data.map((row) => row.data as Supply)
-          : fallback.supplies;
+      const supplies = !supsRes.error && supsRes.data
+        ? supsRes.data.map((row) => row.data as Supply)
+        : [];
 
-      const patients =
-        patsRes.data && patsRes.data.length > 0
-          ? patsRes.data.map((row) => row.data as Patient)
-          : fallback.patients;
+      const patients = !patsRes.error && patsRes.data
+        ? patsRes.data.map((row) => row.data as Patient)
+        : [];
 
       const remoteSettings = settRes.data?.data as Partial<Settings> | undefined;
       const settings: Settings = {
@@ -139,29 +138,10 @@ export const useStore = create<Store>((set, get) => ({
         },
       };
 
-      // Si las tablas están vacías en Supabase, cargamos la semilla inicial una sola vez
-      if (!apptsRes.error && apptsRes.data?.length === 0) {
-        supabase.from("appointments").upsert(
-          fallback.appointments.map((a) => ({ id: a.id, data: a }))
-        );
-      }
-      if (!recsRes.error && recsRes.data?.length === 0) {
-        supabase.from("clinical_records").upsert(
-          fallback.records.map((r) => ({ id: r.id, data: r }))
-        );
-      }
-      if (!supsRes.error && supsRes.data?.length === 0) {
-        supabase.from("supplies").upsert(
-          fallback.supplies.map((s) => ({ id: s.id, data: s }))
-        );
-      }
-      if (!patsRes.error && patsRes.data?.length === 0) {
-        supabase.from("patients").upsert(
-          fallback.patients.map((p) => ({ id: p.id, data: p }))
-        );
-      }
       if (!settRes.error && !settRes.data) {
-        supabase.from("app_settings").upsert({ id: "default", data: settings });
+        await supabase
+          .from("app_settings")
+          .upsert({ id: "default", data: settings });
       }
 
       set({
@@ -174,8 +154,15 @@ export const useStore = create<Store>((set, get) => ({
         hydrated: true,
       });
     } catch {
-      // Si falla la red, no bloqueamos la app
-      set({ ...fallback, authed, hydrated: true });
+      set({
+        appointments: [],
+        records: [],
+        supplies: [],
+        patients: [],
+        settings: fallback.settings,
+        authed,
+        hydrated: true,
+      });
     }
   },
 
@@ -358,7 +345,6 @@ export const useStore = create<Store>((set, get) => ({
   },
 }));
 
-/** Alias de `useStore` usado por las vistas del panel. */
 export const useData = useStore;
 
 export type StockState = "ok" | "bajo" | "agotado";
