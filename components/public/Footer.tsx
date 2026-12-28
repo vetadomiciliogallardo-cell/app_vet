@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -6,11 +9,18 @@ import {
   InstagramLogo,
   FacebookLogo,
   WhatsappLogo,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@phosphor-icons/react";
 import { Logo } from "@/components/Logo";
-import { HOURS } from "@/lib/hours";
+import { useData } from "@/lib/store";
 
 export default function Footer() {
+  const hydrate = useData((s) => s.hydrate);
+  const settings = useData((s) => s.settings);
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
   return (
     <footer className="bg-deep text-mist">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-6 py-16 md:grid-cols-[1.3fr_1fr_1fr]">
@@ -18,7 +28,7 @@ export default function Footer() {
           <Logo tone="white" />
           <p className="mt-5 max-w-[38ch] text-[15px] leading-relaxed text-mist/80">
             Atención veterinaria a domicilio para perros y gatos en la comuna de Santiago y
-            alrededores. Medicina preventiva, vacunas, controles, cuidado en casa y pasesos programados.
+            alrededores. Medicina preventiva, vacunas, controles, cuidado en casa y paseos programados.
           </p>
           <div className="mt-6 flex items-center gap-3">
             {[
@@ -62,13 +72,17 @@ export default function Footer() {
           <h3 className="font-display text-[17px] font-semibold text-white">
             Horarios (Chile)
           </h3>
-          <ul className="mt-5 flex flex-col gap-3 text-[15px]">
-            {HOURS.map((h) => (
-              <li key={h.label} className="flex items-baseline justify-between gap-4">
-                <span className="text-mist/80">{h.label}</span>
-                <span className="font-medium tabular-nums text-white">
-                  {h.open}–{h.close}
-                </span>
+          <ul className="mt-5 flex flex-col gap-2.5 text-[15px]">
+            {settings.days.map((d) => (
+              <li key={d.weekday} className="flex items-baseline justify-between gap-4">
+                <span className="text-mist/80">{d.label}</span>
+                {d.enabled ? (
+                  <span className="font-medium tabular-nums text-white">
+                    {d.open}–{d.close}
+                  </span>
+                ) : (
+                  <span className="text-[14px] text-mist/50">Sin atención</span>
+                )}
               </li>
             ))}
           </ul>
