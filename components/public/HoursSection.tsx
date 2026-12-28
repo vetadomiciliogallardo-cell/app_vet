@@ -98,8 +98,8 @@ export default function HoursSection() {
               </div>
               <p className="mt-2.5 text-sm leading-relaxed text-[#5c4a22]">
                 No contamos con atención de urgencias 24 horas. Ante una
-                urgencia real <strong className="text-ink">"dificultad para respirar, convulsiones, golpe de
-                calor, sangrado activo o intoxicación"</strong> acude de inmediato a una
+                urgencia real <strong className="text-ink">dificultad para respirar, convulsiones, golpe de
+                calor, sangrado activo o intoxicación</strong> acude de inmediato a una
                 clínica con urgencias.
               </p>
               <a
