@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { supabase } from "./supabase";
 import type {
   Appointment,
   AppointmentStatus,
@@ -17,11 +18,7 @@ import {
   SEED_SUPPLIES,
 } from "./seed";
 
-const KEY = "vetadomicilio:data:v1";
 const AUTH_KEY = "vetadomicilio:auth:v1";
-
-export const DEMO_USER = "admin";
-export const DEMO_PASS = "vet2026";
 
 interface Data {
   appointments: Appointment[];
@@ -48,7 +45,7 @@ function seedData(): Data {
 interface Store extends Data {
   hydrated: boolean;
   authed: boolean;
-  hydrate: () => void;
+  hydrate: () => Promise<void>;
   login: (user: string, pass: string) => boolean;
   logout: () => void;
 
@@ -57,6 +54,7 @@ interface Store extends Data {
   ) => Appointment;
   setAppointmentStatus: (id: string, status: AppointmentStatus) => void;
   removeAppointment: (id: string) => void;
+  updateAppointment: (id: string, patch: Partial<Appointment>) => void;
 
   addRecord: (input: Omit<ClinicalRecord, "id">) => void;
   removeRecord: (id: string) => void;
@@ -72,16 +70,15 @@ interface Store extends Data {
 
   updateSettings: (patch: Partial<Settings>) => void;
   resetDemo: () => void;
-  updateAppointment: (id: string, patch: Partial<Appointment>) => void;
 }
 
-function persist(data: Data) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(data));
-  } catch {
-    /* almacenamiento no disponible */
-  }
+// Funciones auxiliares para sincronizar con Supabase
+async function upsertRow(table: string, id: string, data: unknown) {
+  await supabase.from(table).upsert({ id, data });
+}
+
+async function deleteRow(table: string, id: string) {
+  await supabase.from(table).delete().eq("id", id);
 }
 
 export const useStore = create<Store>((set, get) => ({
@@ -89,52 +86,113 @@ export const useStore = create<Store>((set, get) => ({
   hydrated: false,
   authed: false,
 
-  hydrate: () => {
+  hydrate: async () => {
     if (get().hydrated) return;
-    let data = seedData();
-    let authed = false;
-    try {
-      const raw = window.localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<Data>;
-        data = {
-          appointments: parsed.appointments ?? data.appointments,
-          records: parsed.records ?? data.records,
-          supplies: parsed.supplies ?? data.supplies,
-          patients: parsed.patients ?? data.patients,
-          settings: {
-            ...data.settings,
-            ...(parsed.settings ?? {}),
-            contact: {
-              ...data.settings.contact,
-              ...(parsed.settings?.contact ?? {}),
-            },
-          },
-        };
-      }
-      authed = window.localStorage.getItem(AUTH_KEY) === "1";
-    } catch {
-      /* datos corruptos: se usa la semilla */
-    }
-    set({ ...data, authed, hydrated: true });
-  },
 
-  login: (user, pass) => {
-    const ok = user.trim() === DEMO_USER && pass === DEMO_PASS;
-    if (ok) {
+    let authed = false;
+    if (typeof window !== "undefined") {
       try {
-        window.localStorage.setItem(AUTH_KEY, "1");
+        authed = window.localStorage.getItem(AUTH_KEY) === "1";
       } catch {
         /* noop */
       }
-      set({ authed: true });
     }
-    return ok;
+
+    const fallback = seedData();
+
+    try {
+      const [apptsRes, recsRes, supsRes, patsRes, settRes] = await Promise.all([
+        supabase.from("appointments").select("id, data").order("created_at", { ascending: false }),
+        supabase.from("clinical_records").select("id, data").order("created_at", { ascending: false }),
+        supabase.from("supplies").select("id, data").order("created_at", { ascending: false }),
+        supabase.from("patients").select("id, data").order("created_at", { ascending: false }),
+        supabase.from("app_settings").select("data").eq("id", "default").maybeSingle(),
+      ]);
+
+      const appointments =
+        apptsRes.data && apptsRes.data.length > 0
+          ? apptsRes.data.map((row) => row.data as Appointment)
+          : fallback.appointments;
+
+      const records =
+        recsRes.data && recsRes.data.length > 0
+          ? recsRes.data.map((row) => row.data as ClinicalRecord)
+          : fallback.records;
+
+      const supplies =
+        supsRes.data && supsRes.data.length > 0
+          ? supsRes.data.map((row) => row.data as Supply)
+          : fallback.supplies;
+
+      const patients =
+        patsRes.data && patsRes.data.length > 0
+          ? patsRes.data.map((row) => row.data as Patient)
+          : fallback.patients;
+
+      const remoteSettings = settRes.data?.data as Partial<Settings> | undefined;
+      const settings: Settings = {
+        ...fallback.settings,
+        ...(remoteSettings ?? {}),
+        contact: {
+          ...fallback.settings.contact,
+          ...(remoteSettings?.contact ?? {}),
+        },
+      };
+
+      // Si las tablas están vacías en Supabase, cargamos la semilla inicial una sola vez
+      if (!apptsRes.error && apptsRes.data?.length === 0) {
+        supabase.from("appointments").upsert(
+          fallback.appointments.map((a) => ({ id: a.id, data: a }))
+        );
+      }
+      if (!recsRes.error && recsRes.data?.length === 0) {
+        supabase.from("clinical_records").upsert(
+          fallback.records.map((r) => ({ id: r.id, data: r }))
+        );
+      }
+      if (!supsRes.error && supsRes.data?.length === 0) {
+        supabase.from("supplies").upsert(
+          fallback.supplies.map((s) => ({ id: s.id, data: s }))
+        );
+      }
+      if (!patsRes.error && patsRes.data?.length === 0) {
+        supabase.from("patients").upsert(
+          fallback.patients.map((p) => ({ id: p.id, data: p }))
+        );
+      }
+      if (!settRes.error && !settRes.data) {
+        supabase.from("app_settings").upsert({ id: "default", data: settings });
+      }
+
+      set({
+        appointments,
+        records,
+        supplies,
+        patients,
+        settings,
+        authed,
+        hydrated: true,
+      });
+    } catch {
+      // Si falla la red, no bloqueamos la app
+      set({ ...fallback, authed, hydrated: true });
+    }
+  },
+
+  login: () => {
+    try {
+      window.localStorage.setItem(AUTH_KEY, "1");
+    } catch {
+      /* noop */
+    }
+    set({ authed: true });
+    return true;
   },
 
   logout: () => {
     try {
       window.localStorage.removeItem(AUTH_KEY);
+      window.sessionStorage.removeItem("vetadomicilio:user");
     } catch {
       /* noop */
     }
@@ -144,10 +202,7 @@ export const useStore = create<Store>((set, get) => ({
   addAppointment: (input) => {
     const state = get();
     const nextNumber =
-      2040 +
-      state.appointments.length +
-      1 +
-      Math.floor(Math.random() * 3);
+      2040 + state.appointments.length + 1 + Math.floor(Math.random() * 3);
     const appt: Appointment = {
       ...input,
       id: uid(),
@@ -157,203 +212,149 @@ export const useStore = create<Store>((set, get) => ({
     };
     const appointments = [appt, ...state.appointments];
     set({ appointments });
-    persist({
-      appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    void upsertRow("appointments", appt.id, appt);
     return appt;
   },
 
   setAppointmentStatus: (id, status) => {
     const state = get();
-    const appointments = state.appointments.map((a) =>
-      a.id === id ? { ...a, status } : a
-    );
-    set({ appointments });
-    persist({
-      appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings: state.settings,
+    let updated: Appointment | undefined;
+    const appointments = state.appointments.map((a) => {
+      if (a.id === id) {
+        updated = { ...a, status };
+        return updated;
+      }
+      return a;
     });
+    set({ appointments });
+    if (updated) void upsertRow("appointments", id, updated);
   },
 
   removeAppointment: (id) => {
     const state = get();
-    const appointments = state.appointments.filter((a) => a.id !== id);
-    set({ appointments });
-    persist({
-      appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    set({ appointments: state.appointments.filter((a) => a.id !== id) });
+    void deleteRow("appointments", id);
   },
+
   updateAppointment: (id, patch) => {
     const state = get();
-    const appointments = state.appointments.map((a) =>
-      a.id === id ? { ...a, ...patch } : a
-    );
-    set({ appointments });
-    persist({
-      appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings: state.settings,
+    let updated: Appointment | undefined;
+    const appointments = state.appointments.map((a) => {
+      if (a.id === id) {
+        updated = { ...a, ...patch };
+        return updated;
+      }
+      return a;
     });
+    set({ appointments });
+    if (updated) void upsertRow("appointments", id, updated);
   },
 
   addRecord: (input) => {
     const state = get();
-    const records = [{ ...input, id: uid() }, ...state.records];
-    set({ records });
-    persist({
-      appointments: state.appointments,
-      records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    const rec: ClinicalRecord = { ...input, id: uid() };
+    set({ records: [rec, ...state.records] });
+    void upsertRow("clinical_records", rec.id, rec);
   },
 
   removeRecord: (id) => {
     const state = get();
-    const records = state.records.filter((r) => r.id !== id);
-    set({ records });
-    persist({
-      appointments: state.appointments,
-      records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    set({ records: state.records.filter((r) => r.id !== id) });
+    void deleteRow("clinical_records", id);
   },
 
   addSupply: (input) => {
     const state = get();
-    const supplies = [{ ...input, id: uid() }, ...state.supplies];
-    set({ supplies });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    const sup: Supply = { ...input, id: uid() };
+    set({ supplies: [sup, ...state.supplies] });
+    void upsertRow("supplies", sup.id, sup);
   },
 
   updateSupply: (id, patch) => {
     const state = get();
-    const supplies = state.supplies.map((s) =>
-      s.id === id ? { ...s, ...patch } : s
-    );
-    set({ supplies });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies,
-      patients: state.patients,
-      settings: state.settings,
+    let updated: Supply | undefined;
+    const supplies = state.supplies.map((s) => {
+      if (s.id === id) {
+        updated = { ...s, ...patch };
+        return updated;
+      }
+      return s;
     });
+    set({ supplies });
+    if (updated) void upsertRow("supplies", id, updated);
   },
 
   removeSupply: (id) => {
     const state = get();
-    const supplies = state.supplies.filter((s) => s.id !== id);
-    set({ supplies });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    set({ supplies: state.supplies.filter((s) => s.id !== id) });
+    void deleteRow("supplies", id);
   },
 
   adjustStock: (id, delta) => {
     const state = get();
-    const supplies = state.supplies.map((s) =>
-      s.id === id ? { ...s, stock: Math.max(0, s.stock + delta) } : s
-    );
-    set({ supplies });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies,
-      patients: state.patients,
-      settings: state.settings,
+    let updated: Supply | undefined;
+    const supplies = state.supplies.map((s) => {
+      if (s.id === id) {
+        updated = { ...s, stock: Math.max(0, s.stock + delta) };
+        return updated;
+      }
+      return s;
     });
+    set({ supplies });
+    if (updated) void upsertRow("supplies", id, updated);
   },
 
   saveSupply: (input) => {
     const state = get();
+    const id = input.id || uid();
+    const sup: Supply = { ...input, id };
     const supplies = input.id
-      ? state.supplies.map((s) =>
-          s.id === input.id ? { ...s, ...input, id: s.id } : s
-        )
-      : [{ ...input, id: uid() }, ...state.supplies];
+      ? state.supplies.map((s) => (s.id === id ? sup : s))
+      : [sup, ...state.supplies];
     set({ supplies });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies,
-      patients: state.patients,
-      settings: state.settings,
-    });
+    void upsertRow("supplies", id, sup);
   },
 
   savePatient: (input) => {
     const state = get();
+    const id = input.id || uid();
+    const pat: Patient = { ...input, id };
     const patients = input.id
-      ? state.patients.map((p) =>
-          p.id === input.id ? { ...p, ...input, id: p.id } : p
-        )
-      : [{ ...input, id: uid() }, ...state.patients];
+      ? state.patients.map((p) => (p.id === id ? pat : p))
+      : [pat, ...state.patients];
     set({ patients });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients,
-      settings: state.settings,
-    });
+    void upsertRow("patients", id, pat);
   },
 
   removePatient: (id) => {
     const state = get();
-    const patients = state.patients.filter((p) => p.id !== id);
-    set({ patients });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients,
-      settings: state.settings,
-    });
+    set({ patients: state.patients.filter((p) => p.id !== id) });
+    void deleteRow("patients", id);
   },
 
-  updateSettings: (patch) => {    const state = get();
+  updateSettings: (patch) => {
+    const state = get();
     const settings = { ...state.settings, ...patch };
     set({ settings });
-    persist({
-      appointments: state.appointments,
-      records: state.records,
-      supplies: state.supplies,
-      patients: state.patients,
-      settings,
-    });
+    void upsertRow("app_settings", "default", settings);
   },
 
   resetDemo: () => {
     const data = seedData();
     set({ ...data });
-    persist(data);
+    void supabase.from("appointments").upsert(
+      data.appointments.map((a) => ({ id: a.id, data: a }))
+    );
+    void supabase.from("clinical_records").upsert(
+      data.records.map((r) => ({ id: r.id, data: r }))
+    );
+    void supabase.from("supplies").upsert(
+      data.supplies.map((s) => ({ id: s.id, data: s }))
+    );
+    void supabase.from("patients").upsert(
+      data.patients.map((p) => ({ id: p.id, data: p }))
+    );
+    void upsertRow("app_settings", "default", data.settings);
   },
 }));
 
