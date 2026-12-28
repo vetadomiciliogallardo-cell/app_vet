@@ -22,7 +22,7 @@ export default function Hero() {
   const minPrice = prices.length > 0 ? Math.min(...prices) : null;
 
   return (
-    <section className="relative overflow-hidden bg-mint">
+    <section id="inicio" className="relative overflow-hidden bg-mint">
       <div
         className="pointer-events-none absolute -right-32 -top-40 size-[520px] rounded-full bg-support/70 blur-3xl"
         aria-hidden="true"
