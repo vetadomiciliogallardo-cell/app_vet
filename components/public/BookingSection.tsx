@@ -176,7 +176,7 @@ export default function BookingSection() {
 
   return (
     <section id="agendar" className="bg-white py-20 lg:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-brand-soft">
             Agendar cita

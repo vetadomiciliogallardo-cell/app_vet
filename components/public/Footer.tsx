@@ -23,7 +23,7 @@ export default function Footer() {
 
   return (
     <footer id="contacto" className="scroll-mt-20 bg-deep text-mist">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-6 py-16 md:grid-cols-[1.3fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-7xl px-4 sm:px-6 lg:px-8 grid-cols-1 gap-10 px-6 py-16 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <Logo tone="white" />
           <p className="mt-5 max-w-[38ch] text-[15px] leading-relaxed text-mist/80">
@@ -96,7 +96,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-6 text-[14px] text-mist/70 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-7xl px-4 sm:px-6 lg:px-8 flex-col gap-2 px-6 py-6 text-[14px] text-mist/70 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Dra. Claudia Gallardo · Vet a Domicilio. Todos los derechos reservados.</p>
           <p>Comuna de Santiago, Chile</p>
         </div>
