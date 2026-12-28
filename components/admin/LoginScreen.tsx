@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LockKey, PawPrint } from "@phosphor-icons/react";
+import { ArrowLeft, LockKey, PawPrint, Eye, EyeSlash } from "@phosphor-icons/react";
 import { Logo } from "@/components/Logo";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -49,7 +50,10 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
       }
 
       try {
-        window.sessionStorage.setItem("vetadomicilio:user", data.full_name || data.username);
+        window.sessionStorage.setItem(
+          "vetadomicilio:user",
+          data.full_name || data.username
+        );
       } catch {
         /* sessionStorage no disponible */
       }
@@ -100,7 +104,6 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
               <input
                 value={user}
                 onChange={(e) => setUser(e.target.value)}
-                placeholder="C.Gallardo"
                 autoComplete="username"
                 disabled={loading}
                 className="w-full rounded-2xl border border-support bg-white px-4 py-3 text-[16px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:opacity-60"
@@ -111,15 +114,28 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
               <span className="mb-1.5 block text-[14px] font-semibold text-ink">
                 Contraseña
               </span>
-              <input
-                type="password"
-                value={pass}
-                onChange={(e) => setPass(e.target.value)}
-                placeholder="••••"
-                autoComplete="current-password"
-                disabled={loading}
-                className="w-full rounded-2xl border border-support bg-white px-4 py-3 text-[16px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:opacity-60"
-              />
+              <div className="relative">
+                <input
+                  type={showPass ? "text" : "password"}
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  autoComplete="current-password"
+                  disabled={loading}
+                  className="w-full rounded-2xl border border-support bg-white px-4 py-3 pr-12 text-[16px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((prev) => !prev)}
+                  aria-label={showPass ? "Ocultar contraseña" : "Ver contraseña"}
+                  className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-sage hover:text-brand"
+                >
+                  {showPass ? (
+                    <EyeSlash size={20} weight="duotone" />
+                  ) : (
+                    <Eye size={20} weight="duotone" />
+                  )}
+                </button>
+              </div>
             </label>
 
             {error && (
