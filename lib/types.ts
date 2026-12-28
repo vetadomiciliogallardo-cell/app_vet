@@ -266,7 +266,7 @@ export const DEFAULT_DAYS: DayConfig[] = [
 
 export const DEFAULT_CONTACT: ContactConfig = {
   whatsapp: "961234567",
-  email: "contacto@vetadomicilio.cl",
+  email: "vetadomiciliogallardo@gmail.com",
   instagram: "vetadomicilio.cl",
   city: "Santiago, Chile",
 };

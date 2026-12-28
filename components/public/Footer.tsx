@@ -61,8 +61,8 @@ export default function Footer() {
             </li>
             <li className="flex gap-3">
               <EnvelopeSimple size={20} weight="duotone" className="mt-0.5 shrink-0 text-coral" />
-              <a href="mailto:contacto@vetadomicilio.cl" className="hover:text-white">
-                contacto@vetadomicilio.cl
+              <a href="mailto:vetadomiciliogallardo@gmail.com" className="hover:text-white">
+                vetadomiciliogallardo@gmail.com
               </a>
             </li>
           </ul>
