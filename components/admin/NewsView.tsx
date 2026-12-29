@@ -17,7 +17,7 @@ function uid() {
 }
 
 export default function NewsView({ query }: { query: string }) {
-  const news = useData((s) => s.settings.news ?? []);
+  const news = useData((s) => s.settings.news) ?? [];
   const updateSettings = useData((s) => s.updateSettings);
 
   const [open, setOpen] = useState(false);

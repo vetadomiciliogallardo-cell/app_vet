@@ -15,7 +15,7 @@ import { useStore } from "@/lib/store";
 
 export default function QuienesSomosPage() {
   const hydrate = useStore((s) => s.hydrate);
-  const noticias = useStore((s) => s.settings.news ?? []);
+  const noticias = useStore((s) => s.settings.news) ?? [];
 
   useEffect(() => {
     hydrate();
