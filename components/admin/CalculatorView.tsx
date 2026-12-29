@@ -36,6 +36,7 @@ export default function CalculatorView() {
   const [customPrice, setCustomPrice] = useState("");
   const [discount, setDiscount] = useState("");
   const [copied, setCopied] = useState(false);
+  const [discounted, setDiscounted] = useState(false);
 
   const selectedComuna = useMemo(
     () => settings.comunas.find((c) => c.id === comunaId) ?? null,
@@ -111,40 +112,45 @@ export default function CalculatorView() {
     setCustomPrice("");
     setDiscount("");
   };
+
   const copySummary = async () => {
     const lines: string[] = ["Resumen de atención veterinaria:"];
     if (selectedComuna) {
-        lines.push(`• Traslado (${selectedComuna.name}): ${clp(fee)}`);
+      lines.push(`• Traslado (${selectedComuna.name}): ${clp(fee)}`);
     }
     for (const s of selectedServices) {
-        lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
+      lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
     }
     for (const s of selectedSupplies) {
-        lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
+      lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
     }
     for (const c of customItems) {
-        lines.push(`• ${c.name} x${c.qty}: ${clp(c.price * c.qty)}`);
+      lines.push(`• ${c.name} x${c.qty}: ${clp(c.price * c.qty)}`);
     }
     if (discountValue > 0) {
-        lines.push(`• Descuento: -${clp(discountValue)}`);
+      lines.push(`• Descuento: -${clp(discountValue)}`);
     }
     lines.push(`\nTOTAL A PAGAR: ${clp(total)}`);
 
     try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-
-        // Descontar del inventario cada insumo seleccionado
-        for (const s of selectedSupplies) {
-        adjustStock(s.id, -s.qty);
-        }
-        setSupplyQty({});
-
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
     } catch {
-        /* sin permiso de portapapeles */
+      /* sin permiso de portapapeles */
     }
- };
+  };
+
+  const discountSupplies = () => {
+    if (selectedSupplies.length === 0) return;
+    for (const s of selectedSupplies) {
+      adjustStock(s.id, -s.qty);
+    }
+    setSupplyQty({});
+    setDiscounted(true);
+    window.setTimeout(() => setDiscounted(false), 2500);
+  };
+
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.25fr_0.75fr] xl:items-start">
       <div className="flex flex-col gap-6">
@@ -419,6 +425,23 @@ export default function CalculatorView() {
             {copied ? <Check size={18} weight="bold" /> : <Copy size={18} />}
             {copied ? "Resumen copiado" : "Copiar detalle para WhatsApp"}
           </button>
+
+          <button
+            type="button"
+            onClick={discountSupplies}
+            disabled={selectedSupplies.length === 0}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-coral px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50"
+          >
+            {discounted ? (
+              <>
+                <Check size={18} weight="bold" />
+                Insumos descontados
+              </>
+            ) : (
+              "Descontar insumos del inventario"
+            )}
+          </button>
+
           <button
             type="button"
             onClick={resetAll}
