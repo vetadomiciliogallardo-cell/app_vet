@@ -1,7 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PencilSimple, Trash, X } from "@phosphor-icons/react";
+import {
+  Check,
+  FloppyDisk,
+  PencilSimple,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
 import { useData } from "@/lib/store";
 import { formatDate } from "@/lib/hours";
 import {
@@ -26,15 +32,22 @@ const TONE: Record<AppointmentStatus, string> = {
   cancelada: "bg-coral/15 text-[#A83A1E]",
 };
 
+function normalize(value: string) {
+  return value.trim().toLowerCase();
+}
+
 export default function AppointmentsView({ query }: { query: string }) {
   const appointments = useData((s) => s.appointments);
+  const patients = useData((s) => s.patients);
   const settings = useData((s) => s.settings);
   const setStatus = useData((s) => s.setAppointmentStatus);
   const updateAppointment = useData((s) => s.updateAppointment);
   const remove = useData((s) => s.removeAppointment);
+  const savePatient = useData((s) => s.savePatient);
 
   const [filter, setFilter] = useState<"todas" | AppointmentStatus>("todas");
   const [editing, setEditing] = useState<Appointment | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -50,6 +63,49 @@ export default function AppointmentsView({ query }: { query: string }) {
       )
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   }, [appointments, filter, query]);
+
+  const isAlreadyPatient = (a: Appointment) => {
+    const pet = normalize(a.pet);
+    const phone = normalize(a.phone);
+    const owner = normalize(a.owner);
+    return patients.some(
+      (p) =>
+        normalize(p.pet) === pet &&
+        ((phone && normalize(p.phone) === phone) ||
+          (owner && normalize(p.owner) === owner))
+    );
+  };
+
+  const handleSaveToPatients = (a: Appointment) => {
+    if (isAlreadyPatient(a)) return;
+
+    const noteParts: string[] = [];
+    if (a.reason?.trim()) noteParts.push(`Motivo: ${a.reason.trim()}`);
+    if (a.notes?.trim()) noteParts.push(`Notas: ${a.notes.trim()}`);
+    if (a.address?.trim() || a.comuna?.trim()) {
+      const addr = [a.address?.trim(), a.unit?.trim(), a.comuna?.trim()]
+        .filter(Boolean)
+        .join(", ");
+      noteParts.push(`Dirección: ${addr}`);
+    }
+    if (a.reference?.trim()) noteParts.push(`Referencia: ${a.reference.trim()}`);
+    if (a.email?.trim()) noteParts.push(`Correo: ${a.email.trim()}`);
+    noteParts.push(`Registrado desde cita ${a.code}`);
+
+    savePatient({
+      pet: a.pet,
+      species: a.species,
+      breed: a.breed || "",
+      age: a.age || "",
+      owner: a.owner,
+      phone: a.phone,
+      notes: noteParts.join(" · "),
+      alerts: "",
+    });
+
+    setSavedNotice(`${a.pet} (${a.owner}) se guardó en Pacientes.`);
+    window.setTimeout(() => setSavedNotice(null), 3500);
+  };
 
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +147,13 @@ export default function AppointmentsView({ query }: { query: string }) {
         </span>
       </div>
 
+      {savedNotice && (
+        <div className="flex items-center gap-2 rounded-2xl bg-support px-4 py-3 text-[14px] font-semibold text-brand ring-1 ring-brand/15">
+          <Check size={18} weight="bold" />
+          <span>{savedNotice}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-support">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse text-left text-[14px]">
@@ -107,78 +170,109 @@ export default function AppointmentsView({ query }: { query: string }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((a, i) => (
-                <tr
-                  key={a.id}
-                  className={`border-b border-support/60 last:border-0 ${
-                    i % 2 === 1 ? "bg-mint" : "bg-white"
-                  }`}
-                >
-                  <td className="px-5 py-3.5 font-semibold tabular-nums text-brand">
-                    {a.code}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <p className="font-semibold text-ink">{a.owner}</p>
-                    <p className="text-[13px] tabular-nums text-sage">{a.phone}</p>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <p className="font-semibold text-ink">{a.pet}</p>
-                    <p className="text-[13px] text-sage">
-                      {SPECIES_LABEL[a.species]}
-                    </p>
-                  </td>
-                  <td className="px-5 py-3.5 text-sage">{a.service}</td>
-                  <td className="px-5 py-3.5 tabular-nums text-sage">
-                    {formatDate(a.date)}
-                  </td>
-                  <td className="px-5 py-3.5 font-semibold tabular-nums text-ink">
-                    {a.time}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-3 py-1 text-[13px] font-semibold ${TONE[a.status]}`}
-                      >
-                        {STATUS_LABEL[a.status]}
-                      </span>
-                      <select
-                        aria-label={`Cambiar estado de la cita ${a.code}`}
-                        value={a.status}
-                        onChange={(e) =>
-                          setStatus(a.id, e.target.value as AppointmentStatus)
-                        }
-                        className="rounded-full border border-support bg-white px-2.5 py-1 text-[13px] font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
-                      >
-                        {STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABEL[s]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...a })}
-                        aria-label={`Editar cita ${a.code}`}
-                        className="inline-grid h-9 w-9 place-items-center rounded-full bg-support text-brand transition-colors hover:bg-brand hover:text-white"
-                      >
-                        <PencilSimple size={17} weight="duotone" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => remove(a.id)}
-                        aria-label={`Eliminar cita ${a.code}`}
-                        className="inline-grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"
-                      >
-                        <Trash size={17} weight="duotone" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((a, i) => {
+                const alreadySaved = isAlreadyPatient(a);
+                return (
+                  <tr
+                    key={a.id}
+                    className={`border-b border-support/60 last:border-0 ${
+                      i % 2 === 1 ? "bg-mint" : "bg-white"
+                    }`}
+                  >
+                    <td className="px-5 py-3.5 font-semibold tabular-nums text-brand">
+                      {a.code}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-ink">{a.owner}</p>
+                      <p className="text-[13px] tabular-nums text-sage">{a.phone}</p>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-ink">{a.pet}</p>
+                      <p className="text-[13px] text-sage">
+                        {SPECIES_LABEL[a.species]}
+                      </p>
+                    </td>
+                    <td className="px-5 py-3.5 text-sage">{a.service}</td>
+                    <td className="px-5 py-3.5 tabular-nums text-sage">
+                      {formatDate(a.date)}
+                    </td>
+                    <td className="px-5 py-3.5 font-semibold tabular-nums text-ink">
+                      {a.time}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-3 py-1 text-[13px] font-semibold ${TONE[a.status]}`}
+                        >
+                          {STATUS_LABEL[a.status]}
+                        </span>
+                        <select
+                          aria-label={`Cambiar estado de la cita ${a.code}`}
+                          value={a.status}
+                          onChange={(e) =>
+                            setStatus(a.id, e.target.value as AppointmentStatus)
+                          }
+                          className="rounded-full border border-support bg-white px-2.5 py-1 text-[13px] font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                        >
+                          {STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {STATUS_LABEL[s]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveToPatients(a)}
+                          disabled={alreadySaved}
+                          title={
+                            alreadySaved
+                              ? "Ya está guardado en Pacientes"
+                              : "Guardar en Pacientes"
+                          }
+                          aria-label={
+                            alreadySaved
+                              ? `${a.pet} ya está guardado en Pacientes`
+                              : `Guardar ${a.pet} en Pacientes`
+                          }
+                          className={`inline-grid h-9 w-9 place-items-center rounded-full transition-colors ${
+                            alreadySaved
+                              ? "cursor-default bg-emerald-100 text-emerald-700"
+                              : "bg-support text-brand hover:bg-brand hover:text-white"
+                          }`}
+                        >
+                          {alreadySaved ? (
+                            <Check size={17} weight="bold" />
+                          ) : (
+                            <FloppyDisk size={17} weight="duotone" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing({ ...a })}
+                          aria-label={`Editar cita ${a.code}`}
+                          title={`Editar cita ${a.code}`}
+                          className="inline-grid h-9 w-9 place-items-center rounded-full bg-support text-brand transition-colors hover:bg-brand hover:text-white"
+                        >
+                          <PencilSimple size={17} weight="duotone" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(a.id)}
+                          aria-label={`Eliminar cita ${a.code}`}
+                          title={`Eliminar cita ${a.code}`}
+                          className="inline-grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"
+                        >
+                          <Trash size={17} weight="duotone" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-sage">
@@ -212,43 +306,63 @@ export default function AppointmentsView({ query }: { query: string }) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <form
+              onSubmit={handleSaveEdit}
+              className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2"
+            >
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Dueño</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Dueño
+                </span>
                 <input
                   value={editing.owner}
-                  onChange={(e) => setEditing({ ...editing, owner: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, owner: e.target.value })
+                  }
                   required
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Teléfono</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Teléfono
+                </span>
                 <input
                   value={editing.phone}
-                  onChange={(e) => setEditing({ ...editing, phone: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, phone: e.target.value })
+                  }
                   required
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Mascota</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Mascota
+                </span>
                 <input
                   value={editing.pet}
-                  onChange={(e) => setEditing({ ...editing, pet: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, pet: e.target.value })
+                  }
                   required
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Especie</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Especie
+                </span>
                 <select
                   value={editing.species}
                   onChange={(e) =>
-                    setEditing({ ...editing, species: e.target.value as Species })
+                    setEditing({
+                      ...editing,
+                      species: e.target.value as Species,
+                    })
                   }
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 >
@@ -259,10 +373,14 @@ export default function AppointmentsView({ query }: { query: string }) {
               </label>
 
               <label className="block sm:col-span-2">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Servicio</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Servicio
+                </span>
                 <select
                   value={editing.service}
-                  onChange={(e) => setEditing({ ...editing, service: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, service: e.target.value })
+                  }
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 >
                   {settings.services.map((s) => (
@@ -274,32 +392,44 @@ export default function AppointmentsView({ query }: { query: string }) {
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Fecha</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Fecha
+                </span>
                 <input
                   type="date"
                   value={editing.date}
-                  onChange={(e) => setEditing({ ...editing, date: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, date: e.target.value })
+                  }
                   required
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Hora</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Hora
+                </span>
                 <input
                   type="time"
                   value={editing.time}
-                  onChange={(e) => setEditing({ ...editing, time: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, time: e.target.value })
+                  }
                   required
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Comuna</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Comuna
+                </span>
                 <select
                   value={editing.comuna}
-                  onChange={(e) => setEditing({ ...editing, comuna: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, comuna: e.target.value })
+                  }
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 >
                   {settings.comunas.map((c) => (
@@ -311,7 +441,9 @@ export default function AppointmentsView({ query }: { query: string }) {
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Estado</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Estado
+                </span>
                 <select
                   value={editing.status}
                   onChange={(e) =>
@@ -331,19 +463,27 @@ export default function AppointmentsView({ query }: { query: string }) {
               </label>
 
               <label className="block sm:col-span-2">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Dirección</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Dirección
+                </span>
                 <input
                   value={editing.address}
-                  onChange={(e) => setEditing({ ...editing, address: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, address: e.target.value })
+                  }
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
 
               <label className="block sm:col-span-2">
-                <span className="mb-1 block text-[13px] font-semibold text-ink">Notas</span>
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Notas
+                </span>
                 <input
                   value={editing.notes}
-                  onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, notes: e.target.value })
+                  }
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 />
               </label>
