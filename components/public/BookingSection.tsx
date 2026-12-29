@@ -268,10 +268,10 @@ export default function BookingSection() {
                     onChange={(e) => handlePetCountChange(Number(e.target.value))}
                     className={inputCls(false)}
                   >
-                    <option value={1}>1 mascota (bloquea 2 horas)</option>
-                    <option value={2}>2 mascotas (bloquea 3 horas)</option>
-                    <option value={3}>3 mascotas (bloquea 4 horas)</option>
-                    <option value={4}>4 mascotas (bloquea 5 horas)</option>
+                    <option value={1}>1 mascota</option>
+                    <option value={2}>2 mascotas</option>
+                    <option value={3}>3 mascotas</option>
+                    <option value={4}>4 mascotas</option>
                   </select>
                 </Field>
 

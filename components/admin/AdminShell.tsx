@@ -14,6 +14,7 @@ import {
   Stethoscope,
   Clock,
   Newspaper,
+  Calculator,
 } from "@phosphor-icons/react";
 import { Logo } from "@/components/Logo";
 import { useData } from "@/lib/store";
@@ -26,6 +27,7 @@ import ComunasView from "@/components/admin/ComunasView";
 import ServicesView from "@/components/admin/ServicesView";
 import HoursView from "@/components/admin/HoursView";
 import NewsView from "@/components/admin/NewsView";
+import CalculatorView from "@/components/admin/CalculatorView";
 
 type Tab =
   | "dashboard"
@@ -35,7 +37,8 @@ type Tab =
   | "comunas"
   | "servicios"
   | "horarios"
-  | "noticias";
+  | "noticias"
+  | "calculadora";
 
 const NAV: { id: Tab; label: string; Icon: typeof SquaresFour }[] = [
   { id: "dashboard", label: "Dashboard", Icon: SquaresFour },
@@ -46,6 +49,7 @@ const NAV: { id: Tab; label: string; Icon: typeof SquaresFour }[] = [
   { id: "servicios", label: "Servicios", Icon: Stethoscope },
   { id: "horarios", label: "Horarios", Icon: Clock },
   { id: "noticias", label: "Noticias", Icon: Newspaper },
+  { id: "calculadora", label: "Calculadora", Icon: Calculator },
 ];
 
 const SESSION_KEY = "vetcare:session";
@@ -193,6 +197,7 @@ export default function AdminShell() {
           {tab === "servicios" && <ServicesView query={query} />}
           {tab === "horarios" && <HoursView />}
           {tab === "noticias" && <NewsView query={query} />}
+          {tab === "calculadora" && <CalculatorView />}
         </main>
       </div>
     </div>
