@@ -44,12 +44,12 @@ const NAV: { id: Tab; label: string; Icon: typeof SquaresFour }[] = [
   { id: "dashboard", label: "Dashboard", Icon: SquaresFour },
   { id: "citas", label: "Citas", Icon: CalendarCheck },
   { id: "pacientes", label: "Pacientes", Icon: PawPrint },
+  { id: "calculadora", label: "Calculadora", Icon: Calculator },
   { id: "inventario", label: "Inventario", Icon: Package },
   { id: "comunas", label: "Comunas", Icon: MapPin },
   { id: "servicios", label: "Servicios", Icon: Stethoscope },
   { id: "horarios", label: "Horarios", Icon: Clock },
   { id: "noticias", label: "Noticias", Icon: Newspaper },
-  { id: "calculadora", label: "Calculadora", Icon: Calculator },
 ];
 
 const SESSION_KEY = "vetcare:session";
