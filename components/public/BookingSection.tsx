@@ -371,7 +371,7 @@ export default function BookingSection() {
                 },
                 {
                   t: "Te confirmamos",
-                  d: "Llamamos al número indicado para validar la hora.",
+                  d: "Nos pondremos en contacto contigo por llamada o WhatsApp al número indicado para validar la hora.",
                 },
                 {
                   t: "Te informamos",
