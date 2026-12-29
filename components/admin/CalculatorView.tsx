@@ -26,6 +26,7 @@ function uid() {
 export default function CalculatorView() {
   const settings = useData((s) => s.settings);
   const supplies = useData((s) => s.supplies);
+  const adjustStock = useData((s) => s.adjustStock);
 
   const [comunaId, setComunaId] = useState("");
   const [serviceQty, setServiceQty] = useState<Record<string, number>>({});
@@ -110,35 +111,40 @@ export default function CalculatorView() {
     setCustomPrice("");
     setDiscount("");
   };
-
   const copySummary = async () => {
     const lines: string[] = ["Resumen de atención veterinaria:"];
     if (selectedComuna) {
-      lines.push(`• Traslado (${selectedComuna.name}): ${clp(fee)}`);
+        lines.push(`• Traslado (${selectedComuna.name}): ${clp(fee)}`);
     }
     for (const s of selectedServices) {
-      lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
+        lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
     }
     for (const s of selectedSupplies) {
-      lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
+        lines.push(`• ${s.name} x${s.qty}: ${clp(s.subtotal)}`);
     }
     for (const c of customItems) {
-      lines.push(`• ${c.name} x${c.qty}: ${clp(c.price * c.qty)}`);
+        lines.push(`• ${c.name} x${c.qty}: ${clp(c.price * c.qty)}`);
     }
     if (discountValue > 0) {
-      lines.push(`• Descuento: -${clp(discountValue)}`);
+        lines.push(`• Descuento: -${clp(discountValue)}`);
     }
     lines.push(`\nTOTAL A PAGAR: ${clp(total)}`);
 
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      /* sin permiso de portapapeles */
-    }
-  };
+        await navigator.clipboard.writeText(lines.join("\n"));
 
+        // Descontar del inventario cada insumo seleccionado
+        for (const s of selectedSupplies) {
+        adjustStock(s.id, -s.qty);
+        }
+        setSupplyQty({});
+
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+        /* sin permiso de portapapeles */
+    }
+ };
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.25fr_0.75fr] xl:items-start">
       <div className="flex flex-col gap-6">

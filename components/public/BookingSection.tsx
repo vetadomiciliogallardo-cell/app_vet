@@ -614,8 +614,9 @@ function Ticket({
             Número de cita {appointment.code}
           </h3>
           <p className="mt-1 text-[15px] text-sage">
-            Te llamaremos al {appointment.phone} para confirmar.
-          </p>
+             Nos pondremos en contacto contigo por llamada o WhatsApp al{" "}
+             {appointment.phone} para validar la hora.
+           </p>
         </div>
       </div>
 
