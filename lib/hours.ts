@@ -136,3 +136,21 @@ export function formatShortDate(iso: string) {
   if (!m || !d) return iso;
   return `${d} ${MONTHS[m - 1]}`;
 }
+export function isSlotBlocked(
+  slot: string,
+  durationHours: number,
+  existing: { time: string; durationHours?: number; additionalPets?: unknown[]; status: string }[]
+) {
+  const start = toMinutes(slot);
+  const end = start + durationHours * 60;
+
+  return existing.some((a) => {
+    if (a.status === "cancelada") return false;
+    const aDuration =
+      a.durationHours ??
+      (1 + (a.additionalPets?.length ?? 0) + 1); // 1 h por mascota + 1 h traslado
+    const aStart = toMinutes(a.time);
+    const aEnd = aStart + aDuration * 60;
+    return start < aEnd && end > aStart;
+  });
+}

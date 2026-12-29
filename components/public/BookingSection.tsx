@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle, PawPrint } from "@phosphor-icons/react";
-import { type Appointment, type Species } from "@/lib/types";
-import { formatDate, todayISO } from "@/lib/hours";
+import { type Appointment, type ExtraPet, type Species } from "@/lib/types";
+import { formatDate, isSlotBlocked, todayISO } from "@/lib/hours";
 import { clp } from "@/lib/dates";
 import { useData } from "@/lib/store";
 
@@ -37,6 +37,10 @@ function buildSlots(open: string, close: string, stepMinutes: number): string[] 
   return slots;
 }
 
+function emptyExtraPet(): ExtraPet {
+  return { pet: "", species: "perro", breed: "", age: "", reason: "" };
+}
+
 export default function BookingSection() {
   const hydrate = useData((s) => s.hydrate);
   const addAppointment = useData((s) => s.addAppointment);
@@ -59,7 +63,11 @@ export default function BookingSection() {
     unit: "",
     reference: "",
   });
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [petCount, setPetCount] = useState(1);
+  const [extraPets, setExtraPets] = useState<ExtraPet[]>([]);
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof FormState | "extraPets", string>>
+  >({});
   const [confirmed, setConfirmed] = useState<Appointment | null>(null);
   const [minDate, setMinDate] = useState("");
 
@@ -68,12 +76,12 @@ export default function BookingSection() {
     setMinDate(todayISO());
   }, [hydrate]);
 
-  const takenSlots = useMemo(() => {
-    if (!form.date) return new Set<string>();
-    return new Set(
-      appointments
-        .filter((a) => a.date === form.date && a.status !== "cancelada")
-        .map((a) => a.time)
+  const durationHours = petCount + 1; // 1 h por mascota + 1 h traslado
+
+  const dayAppointments = useMemo(() => {
+    if (!form.date) return [];
+    return appointments.filter(
+      (a) => a.date === form.date && a.status !== "cancelada"
     );
   }, [appointments, form.date]);
 
@@ -109,12 +117,33 @@ export default function BookingSection() {
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
+  const handlePetCountChange = (count: number) => {
+    setPetCount(count);
+    setForm((f) => ({ ...f, time: "" }));
+    setErrors((e) => ({ ...e, extraPets: undefined, time: undefined }));
+    const needed = Math.max(0, count - 1);
+    setExtraPets((prev) => {
+      const next = prev.slice(0, needed);
+      while (next.length < needed) next.push(emptyExtraPet());
+      return next;
+    });
+  };
+
+  const updateExtraPet = (index: number, patch: Partial<ExtraPet>) => {
+    setExtraPets((prev) =>
+      prev.map((p, i) => (i === index ? { ...p, ...patch } : p))
+    );
+    setErrors((e) => ({ ...e, extraPets: undefined }));
+  };
+
   const validate = () => {
-    const e: Partial<Record<keyof FormState, string>> = {};
+    const e: Partial<Record<keyof FormState | "extraPets", string>> = {};
     if (!form.owner.trim()) e.owner = "Escribe el nombre del dueño.";
     if (!/^[\d\s+()-]{6,}$/.test(form.phone.trim()))
       e.phone = "Ingresa un teléfono válido (mínimo 6 dígitos).";
     if (!form.pet.trim()) e.pet = "Escribe el nombre de la mascota.";
+    if (extraPets.some((p) => !p.pet.trim()))
+      e.extraPets = "Completa el nombre de cada mascota adicional.";
     if (!form.service) e.service = "Elige un servicio.";
     if (!form.comuna) e.comuna = "Elige la comuna donde está tu mascota.";
     if (!form.address.trim())
@@ -122,6 +151,8 @@ export default function BookingSection() {
     if (!form.date) e.date = "Elige una fecha.";
     if (isBlockedDate) e.date = "No hay atención en esa fecha.";
     if (!form.time) e.time = "Elige una hora disponible.";
+    else if (isSlotBlocked(form.time, durationHours, dayAppointments))
+      e.time = "Ese horario se cruza con otra cita o su traslado.";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -133,6 +164,14 @@ export default function BookingSection() {
     const comuna = settings.comunas.find((c) => c.name === form.comuna);
     const price = service?.price ?? 0;
     const fee = comuna?.fee ?? 0;
+    const cleanExtras = extraPets.map((p) => ({
+      pet: p.pet.trim(),
+      species: p.species,
+      breed: p.breed?.trim() || "",
+      age: p.age?.trim() || "",
+      reason: p.reason?.trim() || "",
+    }));
+
     const created = addAppointment({
       owner: form.owner.trim(),
       phone: form.phone.trim(),
@@ -156,6 +195,8 @@ export default function BookingSection() {
       total: price + fee,
       date: form.date,
       time: form.time,
+      durationHours,
+      additionalPets: cleanExtras,
     });
     setConfirmed(created);
     setForm({
@@ -172,6 +213,8 @@ export default function BookingSection() {
       unit: "",
       reference: "",
     });
+    setPetCount(1);
+    setExtraPets([]);
   };
 
   return (
@@ -219,24 +262,16 @@ export default function BookingSection() {
                   />
                 </Field>
 
-                <Field label="Nombre de la mascota" error={errors.pet}>
-                  <input
-                    value={form.pet}
-                    onChange={(e) => set("pet", e.target.value)}
-                    placeholder="Rocco"
-                    className={inputCls(!!errors.pet)}
-                  />
-                </Field>
-
-                <Field label="Especie">
+                <Field label="¿Cuántas mascotas se atenderán?">
                   <select
-                    value={form.species}
-                    onChange={(e) => set("species", e.target.value as Species)}
+                    value={petCount}
+                    onChange={(e) => handlePetCountChange(Number(e.target.value))}
                     className={inputCls(false)}
                   >
-                    <option value="perro">Perro</option>
-                    <option value="gato">Gato</option>
-                    <option value="otro">Otro</option>
+                    <option value={1}>1 mascota (bloquea 2 horas)</option>
+                    <option value={2}>2 mascotas (bloquea 3 horas)</option>
+                    <option value={3}>3 mascotas (bloquea 4 horas)</option>
+                    <option value={4}>4 mascotas (bloquea 5 horas)</option>
                   </select>
                 </Field>
 
@@ -253,6 +288,101 @@ export default function BookingSection() {
                     ))}
                   </select>
                 </Field>
+
+                <Field
+                  label={petCount > 1 ? "Nombre mascota 1" : "Nombre de la mascota"}
+                  error={errors.pet}
+                >
+                  <input
+                    value={form.pet}
+                    onChange={(e) => set("pet", e.target.value)}
+                    placeholder="Rocco"
+                    className={inputCls(!!errors.pet)}
+                  />
+                </Field>
+
+                <Field label={petCount > 1 ? "Especie mascota 1" : "Especie"}>
+                  <select
+                    value={form.species}
+                    onChange={(e) => set("species", e.target.value as Species)}
+                    className={inputCls(false)}
+                  >
+                    <option value="perro">Perro</option>
+                    <option value="gato">Gato</option>
+                    <option value="otro">Otro</option>
+                  </select>
+                </Field>
+
+                {extraPets.length > 0 && (
+                  <div className="flex flex-col gap-4 sm:col-span-2">
+                    {extraPets.map((ep, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-2xl bg-white/80 p-4 ring-1 ring-support"
+                      >
+                        <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.12em] text-brand">
+                          Mascota {idx + 2}
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <Field label="Nombre *">
+                            <input
+                              value={ep.pet}
+                              onChange={(e) =>
+                                updateExtraPet(idx, { pet: e.target.value })
+                              }
+                              placeholder="Luna"
+                              className={inputCls(false)}
+                            />
+                          </Field>
+                          <Field label="Especie">
+                            <select
+                              value={ep.species}
+                              onChange={(e) =>
+                                updateExtraPet(idx, {
+                                  species: e.target.value as Species,
+                                })
+                              }
+                              className={inputCls(false)}
+                            >
+                              <option value="perro">Perro</option>
+                              <option value="gato">Gato</option>
+                              <option value="otro">Otro</option>
+                            </select>
+                          </Field>
+                          <Field label="Raza / Edad (opcional)">
+                            <input
+                              value={ep.breed ?? ""}
+                              onChange={(e) =>
+                                updateExtraPet(idx, { breed: e.target.value })
+                              }
+                              placeholder="Mestizo, 3 años"
+                              className={inputCls(false)}
+                            />
+                          </Field>
+                          <Field label="Motivo o notas (opcional)">
+                            <input
+                              value={ep.reason ?? ""}
+                              onChange={(e) =>
+                                updateExtraPet(idx, { reason: e.target.value })
+                              }
+                              placeholder="Control, vacuna…"
+                              className={inputCls(false)}
+                            />
+                          </Field>
+                        </div>
+                      </div>
+                    ))}
+                    {errors.extraPets && (
+                      <p className="text-[13px] font-medium text-coral">
+                        {errors.extraPets}
+                      </p>
+                    )}
+                    <p className="text-[13px] text-sage">
+                      Cada mascota adicional suma 1 hora de atención. El valor final
+                      por mascota adicional se confirma antes de la visita.
+                    </p>
+                  </div>
+                )}
 
                 <Field label="Fecha" error={errors.date}>
                   <input
@@ -283,12 +413,19 @@ export default function BookingSection() {
                             ? "Sin horarios disponibles"
                             : "Selecciona una hora"}
                     </option>
-                    {availableSlots.map((slot) => (
-                      <option key={slot} value={slot} disabled={takenSlots.has(slot)}>
-                        {slot}
-                        {takenSlots.has(slot) ? " · ocupado" : ""}
-                      </option>
-                    ))}
+                    {availableSlots.map((slot) => {
+                      const blocked = isSlotBlocked(
+                        slot,
+                        durationHours,
+                        dayAppointments
+                      );
+                      return (
+                        <option key={slot} value={slot} disabled={blocked}>
+                          {slot}
+                          {blocked ? " · ocupado" : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                 </Field>
 
@@ -419,6 +556,10 @@ function Ticket({
   appointment: Appointment;
   onNew: () => void;
 }) {
+  const extraNames =
+    appointment.additionalPets?.map((p) => p.pet).filter(Boolean) ?? [];
+  const allPets = [appointment.pet, ...extraNames].join(", ");
+
   return (
     <div className="rounded-[28px] bg-mint p-6 ring-1 ring-support sm:p-8">
       <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
@@ -442,11 +583,12 @@ function Ticket({
       <dl className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[
           ["Dueño", appointment.owner],
-          ["Mascota", appointment.pet],
+          ["Mascota(s)", allPets],
           ["Servicio", appointment.service],
           ["Dirección", `${appointment.address}, ${appointment.comuna}`],
           ["Fecha", formatDate(appointment.date)],
           ["Hora", appointment.time],
+          ["Bloque reservado", `${appointment.durationHours ?? 2} horas`],
           ["Total estimado", clp(appointment.total)],
           ["Estado", "Pendiente de confirmación"],
         ].map(([k, v]) => (

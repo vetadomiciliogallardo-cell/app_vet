@@ -66,6 +66,14 @@ export interface Settings {
   news?: NewsItem[];
 }
 
+export interface ExtraPet {
+  pet: string;
+  species: Species;
+  breed?: string;
+  age?: string;
+  reason?: string;
+}
+
 export interface Appointment {
   id: string;
   code: string;
@@ -94,6 +102,10 @@ export interface Appointment {
   time: string; // HH:MM
   status: AppointmentStatus;
   createdAt: string;
+  /** Cantidad de horas que bloquea la cita (ej: 2 = 1 h atención + 1 h traslado). */
+  durationHours?: number;
+  /** Mascotas adicionales atendidas en la misma visita. */
+  additionalPets?: ExtraPet[];
 }
 
 export interface ClinicalRecord {

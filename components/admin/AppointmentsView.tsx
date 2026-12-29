@@ -53,58 +53,101 @@ export default function AppointmentsView({ query }: { query: string }) {
     const q = query.trim().toLowerCase();
     return [...appointments]
       .filter((a) => (filter === "todas" ? true : a.status === filter))
-      .filter((a) =>
-        q
-          ? [a.owner, a.pet, a.service, a.code, a.phone]
-              .join(" ")
-              .toLowerCase()
-              .includes(q)
-          : true
-      )
+      .filter((a) => {
+        if (!q) return true;
+        const extraNames = (a.additionalPets ?? []).map((p) => p.pet).join(" ");
+        return [a.owner, a.pet, extraNames, a.service, a.code, a.phone]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   }, [appointments, filter, query]);
 
-  const isAlreadyPatient = (a: Appointment) => {
-    const pet = normalize(a.pet);
-    const phone = normalize(a.phone);
-    const owner = normalize(a.owner);
+  const patientExists = (petName: string, phone: string, owner: string) => {
+    const pet = normalize(petName);
+    const normPhone = normalize(phone);
+    const normOwner = normalize(owner);
     return patients.some(
       (p) =>
         normalize(p.pet) === pet &&
-        ((phone && normalize(p.phone) === phone) ||
-          (owner && normalize(p.owner) === owner))
+        ((normPhone && normalize(p.phone) === normPhone) ||
+          (normOwner && normalize(p.owner) === normOwner))
     );
   };
 
-  const handleSaveToPatients = (a: Appointment) => {
-    if (isAlreadyPatient(a)) return;
+  const allPetsSaved = (a: Appointment) => {
+    const allNames = [
+      a.pet,
+      ...(a.additionalPets ?? []).map((p) => p.pet).filter(Boolean),
+    ];
+    return allNames.every((name) => patientExists(name, a.phone, a.owner));
+  };
 
-    const noteParts: string[] = [];
-    if (a.reason?.trim()) noteParts.push(`Motivo: ${a.reason.trim()}`);
-    if (a.notes?.trim()) noteParts.push(`Notas: ${a.notes.trim()}`);
+  const handleSaveToPatients = (a: Appointment) => {
+    const baseNotes: string[] = [];
     if (a.address?.trim() || a.comuna?.trim()) {
       const addr = [a.address?.trim(), a.unit?.trim(), a.comuna?.trim()]
         .filter(Boolean)
         .join(", ");
-      noteParts.push(`Dirección: ${addr}`);
+      baseNotes.push(`Dirección: ${addr}`);
     }
-    if (a.reference?.trim()) noteParts.push(`Referencia: ${a.reference.trim()}`);
-    if (a.email?.trim()) noteParts.push(`Correo: ${a.email.trim()}`);
-    noteParts.push(`Registrado desde cita ${a.code}`);
+    if (a.reference?.trim()) baseNotes.push(`Referencia: ${a.reference.trim()}`);
+    if (a.email?.trim()) baseNotes.push(`Correo: ${a.email.trim()}`);
+    baseNotes.push(`Registrado desde cita ${a.code}`);
 
-    savePatient({
-      pet: a.pet,
-      species: a.species,
-      breed: a.breed || "",
-      age: a.age || "",
-      owner: a.owner,
-      phone: a.phone,
-      notes: noteParts.join(" · "),
-      alerts: "",
-    });
+    const savedNames: string[] = [];
 
-    setSavedNotice(`${a.pet} (${a.owner}) se guardó en Pacientes.`);
-    window.setTimeout(() => setSavedNotice(null), 3500);
+    // 1. Mascota principal
+    if (!patientExists(a.pet, a.phone, a.owner)) {
+      const noteParts: string[] = [];
+      if (a.reason?.trim()) noteParts.push(`Motivo: ${a.reason.trim()}`);
+      if (a.notes?.trim()) noteParts.push(`Notas: ${a.notes.trim()}`);
+      noteParts.push(...baseNotes);
+
+      savePatient({
+        pet: a.pet,
+        species: a.species,
+        breed: a.breed || "",
+        age: a.age || "",
+        owner: a.owner,
+        phone: a.phone,
+        notes: noteParts.join(" · "),
+        alerts: "",
+      });
+      savedNames.push(a.pet);
+    }
+
+    // 2. Mascotas adicionales
+    for (const extra of a.additionalPets ?? []) {
+      if (!extra.pet?.trim()) continue;
+      if (patientExists(extra.pet, a.phone, a.owner)) continue;
+
+      const noteParts: string[] = [];
+      if (extra.reason?.trim()) noteParts.push(`Motivo: ${extra.reason.trim()}`);
+      noteParts.push(...baseNotes);
+
+      savePatient({
+        pet: extra.pet.trim(),
+        species: extra.species,
+        breed: extra.breed?.trim() || "",
+        age: extra.age?.trim() || "",
+        owner: a.owner,
+        phone: a.phone,
+        notes: noteParts.join(" · "),
+        alerts: "",
+      });
+      savedNames.push(extra.pet.trim());
+    }
+
+    if (savedNames.length > 0) {
+      setSavedNotice(
+        `${savedNames.join(", ")} (${a.owner}) se ${
+          savedNames.length === 1 ? "guardó" : "guardaron"
+        } en Pacientes.`
+      );
+      window.setTimeout(() => setSavedNotice(null), 3500);
+    }
   };
 
   const handleSaveEdit = (e: React.FormEvent) => {
@@ -171,7 +214,9 @@ export default function AppointmentsView({ query }: { query: string }) {
             </thead>
             <tbody>
               {rows.map((a, i) => {
-                const alreadySaved = isAlreadyPatient(a);
+                const alreadySaved = allPetsSaved(a);
+                const extraCount = a.additionalPets?.length ?? 0;
+                const duration = a.durationHours ?? extraCount + 2;
                 return (
                   <tr
                     key={a.id}
@@ -187,17 +232,29 @@ export default function AppointmentsView({ query }: { query: string }) {
                       <p className="text-[13px] tabular-nums text-sage">{a.phone}</p>
                     </td>
                     <td className="px-5 py-3.5">
-                      <p className="font-semibold text-ink">{a.pet}</p>
+                      <p className="font-semibold text-ink">
+                        {a.pet}
+                        {extraCount > 0 && (
+                          <span className="ml-1.5 rounded-full bg-support px-2 py-0.5 text-[11px] font-semibold text-brand">
+                            +{extraCount}
+                          </span>
+                        )}
+                      </p>
                       <p className="text-[13px] text-sage">
                         {SPECIES_LABEL[a.species]}
+                        {extraCount > 0 &&
+                          ` · ${(a.additionalPets ?? [])
+                            .map((p) => p.pet)
+                            .join(", ")}`}
                       </p>
                     </td>
                     <td className="px-5 py-3.5 text-sage">{a.service}</td>
                     <td className="px-5 py-3.5 tabular-nums text-sage">
                       {formatDate(a.date)}
                     </td>
-                    <td className="px-5 py-3.5 font-semibold tabular-nums text-ink">
-                      {a.time}
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold tabular-nums text-ink">{a.time}</p>
+                      <p className="text-[12px] text-sage">{duration} h bloq.</p>
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2">
@@ -230,7 +287,7 @@ export default function AppointmentsView({ query }: { query: string }) {
                           disabled={alreadySaved}
                           title={
                             alreadySaved
-                              ? "Ya está guardado en Pacientes"
+                              ? "Todas las mascotas ya están en Pacientes"
                               : "Guardar en Pacientes"
                           }
                           aria-label={
@@ -252,7 +309,14 @@ export default function AppointmentsView({ query }: { query: string }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditing({ ...a })}
+                          onClick={() =>
+                            setEditing({
+                              ...a,
+                              durationHours:
+                                a.durationHours ??
+                                (a.additionalPets?.length ?? 0) + 2,
+                            })
+                          }
                           aria-label={`Editar cita ${a.code}`}
                           title={`Editar cita ${a.code}`}
                           className="inline-grid h-9 w-9 place-items-center rounded-full bg-support text-brand transition-colors hover:bg-brand hover:text-white"
@@ -423,20 +487,22 @@ export default function AppointmentsView({ query }: { query: string }) {
 
               <label className="block">
                 <span className="mb-1 block text-[13px] font-semibold text-ink">
-                  Comuna
+                  Horas bloqueadas
                 </span>
                 <select
-                  value={editing.comuna}
+                  value={editing.durationHours ?? 2}
                   onChange={(e) =>
-                    setEditing({ ...editing, comuna: e.target.value })
+                    setEditing({
+                      ...editing,
+                      durationHours: Number(e.target.value),
+                    })
                   }
                   className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
                 >
-                  {settings.comunas.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
+                  <option value={2}>2 horas (1 masc. + traslado)</option>
+                  <option value={3}>3 horas (2 masc. + traslado)</option>
+                  <option value={4}>4 horas (3 masc. + traslado)</option>
+                  <option value={5}>5 horas (4 masc. + traslado)</option>
                 </select>
               </label>
 
@@ -457,6 +523,25 @@ export default function AppointmentsView({ query }: { query: string }) {
                   {STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-[13px] font-semibold text-ink">
+                  Comuna
+                </span>
+                <select
+                  value={editing.comuna}
+                  onChange={(e) =>
+                    setEditing({ ...editing, comuna: e.target.value })
+                  }
+                  className="w-full rounded-2xl border border-support bg-mint px-3.5 py-2.5 text-[14px] outline-none focus:border-brand"
+                >
+                  {settings.comunas.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
