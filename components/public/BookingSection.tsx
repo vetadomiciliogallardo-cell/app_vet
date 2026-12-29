@@ -12,6 +12,8 @@ interface FormState {
   phone: string;
   pet: string;
   species: Species;
+  breed: string;
+  age: string;
   service: string;
   date: string;
   time: string;
@@ -54,6 +56,8 @@ export default function BookingSection() {
     phone: "",
     pet: "",
     species: "perro",
+    breed: "",
+    age: "",
     service: serviceOptions[0] ?? "",
     date: "",
     time: "",
@@ -178,8 +182,8 @@ export default function BookingSection() {
       email: "",
       pet: form.pet.trim(),
       species: form.species,
-      breed: "",
-      age: "",
+      breed: form.breed.trim(),
+      age: form.age.trim(),
       reason: form.notes.trim(),
       address: form.address.trim(),
       comuna: form.comuna,
@@ -204,6 +208,8 @@ export default function BookingSection() {
       phone: "",
       pet: "",
       species: "perro",
+      breed: "",
+      age: "",
       service: serviceOptions[0] ?? "",
       date: "",
       time: "",
@@ -242,8 +248,12 @@ export default function BookingSection() {
               noValidate
               className="rounded-[28px] bg-mint p-6 ring-1 ring-support sm:p-8"
             >
+              <p className="mb-5 text-[14px] text-sage">
+                Los campos marcados con <span className="font-bold text-coral">*</span> son obligatorios.
+              </p>
+
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <Field label="Nombre del dueño" error={errors.owner}>
+                <Field label="Nombre del dueño" required error={errors.owner}>
                   <input
                     value={form.owner}
                     onChange={(e) => set("owner", e.target.value)}
@@ -252,7 +262,7 @@ export default function BookingSection() {
                   />
                 </Field>
 
-                <Field label="Teléfono" error={errors.phone}>
+                <Field label="Teléfono" required error={errors.phone}>
                   <input
                     value={form.phone}
                     onChange={(e) => set("phone", e.target.value)}
@@ -275,7 +285,7 @@ export default function BookingSection() {
                   </select>
                 </Field>
 
-                <Field label="Servicio requerido" error={errors.service}>
+                <Field label="Servicio requerido" required error={errors.service}>
                   <select
                     value={form.service}
                     onChange={(e) => set("service", e.target.value)}
@@ -291,6 +301,7 @@ export default function BookingSection() {
 
                 <Field
                   label={petCount > 1 ? "Nombre mascota 1" : "Nombre de la mascota"}
+                  required
                   error={errors.pet}
                 >
                   <input
@@ -313,6 +324,24 @@ export default function BookingSection() {
                   </select>
                 </Field>
 
+                <Field label={petCount > 1 ? "Raza mascota 1 (opcional)" : "Raza (opcional)"}>
+                  <input
+                    value={form.breed}
+                    onChange={(e) => set("breed", e.target.value)}
+                    placeholder="Mestizo, Labrador…"
+                    className={inputCls(false)}
+                  />
+                </Field>
+
+                <Field label={petCount > 1 ? "Edad mascota 1 (opcional)" : "Edad (opcional)"}>
+                  <input
+                    value={form.age}
+                    onChange={(e) => set("age", e.target.value)}
+                    placeholder="3 años, 6 meses…"
+                    className={inputCls(false)}
+                  />
+                </Field>
+
                 {extraPets.length > 0 && (
                   <div className="flex flex-col gap-4 sm:col-span-2">
                     {extraPets.map((ep, idx) => (
@@ -324,7 +353,7 @@ export default function BookingSection() {
                           Mascota {idx + 2}
                         </p>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field label="Nombre *">
+                          <Field label="Nombre" required>
                             <input
                               value={ep.pet}
                               onChange={(e) =>
@@ -349,26 +378,38 @@ export default function BookingSection() {
                               <option value="otro">Otro</option>
                             </select>
                           </Field>
-                          <Field label="Raza / Edad (opcional)">
+                          <Field label="Raza (opcional)">
                             <input
                               value={ep.breed ?? ""}
                               onChange={(e) =>
                                 updateExtraPet(idx, { breed: e.target.value })
                               }
-                              placeholder="Mestizo, 3 años"
+                              placeholder="Mestizo, Poodle…"
                               className={inputCls(false)}
                             />
                           </Field>
-                          <Field label="Motivo o notas (opcional)">
+                          <Field label="Edad (opcional)">
                             <input
-                              value={ep.reason ?? ""}
+                              value={ep.age ?? ""}
                               onChange={(e) =>
-                                updateExtraPet(idx, { reason: e.target.value })
+                                updateExtraPet(idx, { age: e.target.value })
                               }
-                              placeholder="Control, vacuna…"
+                              placeholder="2 años, 8 meses…"
                               className={inputCls(false)}
                             />
                           </Field>
+                          <div className="sm:col-span-2">
+                            <Field label="Motivo o notas (opcional)">
+                              <input
+                                value={ep.reason ?? ""}
+                                onChange={(e) =>
+                                  updateExtraPet(idx, { reason: e.target.value })
+                                }
+                                placeholder="Control, vacuna…"
+                                className={inputCls(false)}
+                              />
+                            </Field>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -378,13 +419,12 @@ export default function BookingSection() {
                       </p>
                     )}
                     <p className="text-[13px] text-sage">
-                      Cada mascota adicional suma 1 hora de atención. El valor final
-                      por mascota adicional se confirma antes de la visita.
+                      El valor final por mascota adicional se confirma antes de la visita.
                     </p>
                   </div>
                 )}
 
-                <Field label="Fecha" error={errors.date}>
+                <Field label="Fecha" required error={errors.date}>
                   <input
                     type="date"
                     value={form.date}
@@ -397,7 +437,7 @@ export default function BookingSection() {
                   />
                 </Field>
 
-                <Field label="Hora disponible" error={errors.time}>
+                <Field label="Hora disponible" required error={errors.time}>
                   <select
                     value={form.time}
                     onChange={(e) => set("time", e.target.value)}
@@ -429,7 +469,7 @@ export default function BookingSection() {
                   </select>
                 </Field>
 
-                <Field label="Comuna del domicilio" error={errors.comuna}>
+                <Field label="Comuna del domicilio" required error={errors.comuna}>
                   <select
                     value={form.comuna}
                     onChange={(e) => set("comuna", e.target.value)}
@@ -445,7 +485,7 @@ export default function BookingSection() {
                   </select>
                 </Field>
 
-                <Field label="Calle y número" error={errors.address}>
+                <Field label="Calle y número" required error={errors.address}>
                   <input
                     value={form.address}
                     onChange={(e) => set("address", e.target.value)}
@@ -472,26 +512,25 @@ export default function BookingSection() {
                   />
                 </Field>
 
-                <Field label="Motivo o notas">
-                  <input
-                    value={form.notes}
-                    onChange={(e) => set("notes", e.target.value)}
-                    placeholder="Cojera leve, control, vacuna…"
-                    className={inputCls(false)}
-                  />
-                </Field>
+                <div className="sm:col-span-2">
+                  <Field label="Motivo o notas">
+                    <input
+                      value={form.notes}
+                      onChange={(e) => set("notes", e.target.value)}
+                      placeholder="Cojera leve, control, vacuna…"
+                      className={inputCls(false)}
+                    />
+                  </Field>
+                </div>
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center gap-4">
+              <div className="mt-7">
                 <button
                   type="submit"
                   className="rounded-full bg-coral px-7 py-3.5 text-[16px] font-semibold text-white transition-transform hover:-translate-y-0.5"
                 >
                   Confirmar cita
                 </button>
-                <p className="text-[14px] text-sage">
-                  Campos obligatorios: dueño, teléfono, mascota, servicio, fecha y hora.
-                </p>
               </div>
             </form>
           )}
@@ -588,8 +627,7 @@ function Ticket({
           ["Dirección", `${appointment.address}, ${appointment.comuna}`],
           ["Fecha", formatDate(appointment.date)],
           ["Hora", appointment.time],
-          ["Bloque reservado", `${appointment.durationHours ?? 2} horas`],
-          ["Total estimado", clp(appointment.total)],
+          ["Valor", "A confirmar según atención y traslado"],
           ["Estado", "Pendiente de confirmación"],
         ].map(([k, v]) => (
           <div key={k} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-support">
@@ -623,16 +661,21 @@ function Ticket({
 
 function Field({
   label,
+  required,
   error,
   children,
 }: {
   label: string;
+  required?: boolean;
   error?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[14px] font-semibold text-ink">{label}</span>
+      <span className="mb-1.5 block text-[14px] font-semibold text-ink">
+        {label}
+        {required && <span className="ml-1 text-coral">*</span>}
+      </span>
       {children}
       {error && <span className="mt-1.5 block text-[13px] font-medium text-coral">{error}</span>}
     </label>
