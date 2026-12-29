@@ -8,12 +8,13 @@ import { useStore } from "@/lib/store";
 import { waLink } from "@/lib/dates";
 
 const LINKS = [
-  { href: "#inicio", label: "Inicio" },
-  { href: "#servicios", label: "Servicios" },
-  { href: "#horarios", label: "Horarios" },
-  { href: "#cobertura", label: "Cobertura" },
-  { href: "#agendar", label: "Agendar" },
-  { href: "#contacto", label: "Contacto" },
+  { href: "/#inicio", label: "Inicio" },
+  { href: "/#servicios", label: "Servicios" },
+  { href: "/#horarios", label: "Horarios" },
+  { href: "/#cobertura", label: "Cobertura" },
+  { href: "/#agendar", label: "Agendar" },
+  { href: "/#contacto", label: "Contacto" },
+  { href: "/quienes-somos", label: "Quiénes somos" },
 ];
 
 export default function Header() {
@@ -42,17 +43,19 @@ export default function Header() {
       }`}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <Logo />
+        <Link href="/#inicio" aria-label="Ir al inicio">
+          <Logo />
+        </Link>
 
         <nav className="hidden items-center gap-1 lg:flex">
           {LINKS.map((l) => (
-            <a
+            <Link
               key={l.href}
               href={l.href}
               className="rounded-lg px-3 py-2 text-sm font-medium text-sage transition-colors hover:bg-support hover:text-brand"
             >
               {l.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -65,7 +68,10 @@ export default function Header() {
             Panel
           </Link>
           <a
-            href={waLink(whatsapp, "Hola Dra. Claudia Gallardo, quisiera consultar por atención a domicilio.")}
+            href={waLink(
+              whatsapp,
+              "Hola Dra. Claudia Gallardo, quisiera consultar por atención a domicilio."
+            )}
             target="_blank"
             rel="noreferrer"
             className="hidden items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-soft sm:flex"
@@ -88,14 +94,14 @@ export default function Header() {
         <div className="border-t border-border bg-mint px-4 pb-4 pt-2 lg:hidden">
           <nav className="grid gap-1">
             {LINKS.map((l) => (
-              <a
+              <Link
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
                 className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-support"
               >
                 {l.label}
-              </a>
+              </Link>
             ))}
             <Link
               href="/admin"

@@ -49,6 +49,13 @@ export interface ContactConfig {
   instagram: string;
   city: string;
 }
+export interface NewsItem {
+  id: string;
+  date: string; // ej: "Diciembre 2026" o "2026-12-28"
+  title: string;
+  summary: string;
+  link?: string;
+}
 
 export interface Settings {
   days: DayConfig[];
@@ -56,6 +63,7 @@ export interface Settings {
   services: Service[];
   comunas: Comuna[];
   contact: ContactConfig;
+  news?: NewsItem[];
 }
 
 export interface Appointment {
