@@ -17,12 +17,14 @@ import {
   Bug,
   Stethoscope,
   TestTube,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useData, useStore } from "@/lib/store";
 import { waLink } from "@/lib/dates";
 import {
   MILESTONE_LABEL,
   SPECIES_LABEL,
+  type Appointment,
   type MilestoneKind,
   type Patient,
 } from "@/lib/types";
@@ -31,12 +33,15 @@ function onlyDigits(v: string) {
   return v.replace(/\D/g, "");
 }
 
+function normalizeText(v: string) {
+  return v.trim().toLowerCase();
+}
+
 function phonesMatch(a: string, b: string) {
   const da = onlyDigits(a);
   const db = onlyDigits(b);
   if (!da || !db) return false;
   if (da === db) return true;
-  // Compara los últimos 8 dígitos (evita diferencias por +56 o 9 inicial)
   const tailA = da.slice(-8);
   const tailB = db.slice(-8);
   return tailA.length >= 8 && tailA === tailB;
@@ -68,6 +73,7 @@ function PetPortalContent() {
   const searchParams = useSearchParams();
   const hydrateData = useData((s) => s.hydrate);
   const patients = useData((s) => s.patients);
+  const appointments = useData((s) => s.appointments);
   const hydrateStore = useStore((s) => s.hydrate);
   const whatsapp = useStore((s) => s.settings.contact.whatsapp);
 
@@ -91,6 +97,21 @@ function PetPortalContent() {
     if (!activePhone.trim()) return [];
     return patients.filter((p) => phonesMatch(p.phone, activePhone));
   }, [patients, activePhone]);
+
+  const getPetHistory = (pet: Patient): Appointment[] => {
+    const targetName = normalizeText(pet.pet);
+    return appointments
+      .filter((a) => {
+        if (a.status !== "realizada") return false;
+        if (!phonesMatch(a.phone, pet.phone)) return false;
+        const mainMatch = normalizeText(a.pet) === targetName;
+        const extraMatch = (a.additionalPets ?? []).some(
+          (ep) => normalizeText(ep.pet) === targetName
+        );
+        return mainMatch || extraMatch;
+      })
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,8 +154,8 @@ function PetPortalContent() {
           </h1>
           <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-sage sm:text-base">
             Ingresa el número de teléfono con el que agendaste para ver los datos
-            de tu mascota, su peso y sus próximas vacunas, desparasitaciones,
-            controles o exámenes.
+            de tu mascota, su peso, su historial de atenciones y sus próximas
+            vacunas, desparasitaciones, controles o exámenes.
           </p>
 
           <form
@@ -185,6 +206,7 @@ function PetPortalContent() {
                 const done = (p.milestones ?? [])
                   .filter((m) => m.done)
                   .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+                const history = getPetHistory(p);
 
                 return (
                   <article
@@ -206,19 +228,23 @@ function PetPortalContent() {
                         </p>
                       </div>
 
-                        <Link
-                        href={`/?owner=${encodeURIComponent(p.owner)}&phone=${encodeURIComponent(
-                            p.phone
-                        )}&pet=${encodeURIComponent(p.pet)}&species=${encodeURIComponent(
-                            p.species
-                        )}&breed=${encodeURIComponent(p.breed ?? "")}&age=${encodeURIComponent(
-                            p.age ?? ""
-                        )}#agendar`}
+                      <Link
+                        href={`/?owner=${encodeURIComponent(
+                          p.owner
+                        )}&phone=${encodeURIComponent(
+                          p.phone
+                        )}&pet=${encodeURIComponent(
+                          p.pet
+                        )}&species=${encodeURIComponent(
+                          p.species
+                        )}&breed=${encodeURIComponent(
+                          p.breed ?? ""
+                        )}&age=${encodeURIComponent(p.age ?? "")}#agendar`}
                         className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-soft"
-                        >
+                      >
                         Agendar control
                         <ArrowRight size={14} weight="bold" />
-                        </Link>
+                      </Link>
                     </div>
 
                     <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -244,7 +270,11 @@ function PetPortalContent() {
 
                     {p.alerts && (
                       <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-coral/12 p-4 text-sm text-[#A83A1E]">
-                        <Warning size={18} weight="fill" className="mt-0.5 shrink-0" />
+                        <Warning
+                          size={18}
+                          weight="fill"
+                          className="mt-0.5 shrink-0"
+                        />
                         <p>
                           <strong>Recordatorio importante:</strong> {p.alerts}
                         </p>
@@ -291,11 +321,47 @@ function PetPortalContent() {
                       )}
                     </div>
 
+                    <div className="mt-6">
+                      <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-brand">
+                        <ClockCounterClockwise size={16} weight="duotone" />
+                        Historial de atenciones
+                      </h3>
+
+                      {history.length === 0 ? (
+                        <p className="mt-2 rounded-2xl bg-mint/70 p-4 text-sm text-sage">
+                          Aún no hay atenciones realizadas registradas.
+                        </p>
+                      ) : (
+                        <ul className="mt-3 flex flex-col gap-2.5">
+                          {history.map((a) => (
+                            <li
+                              key={a.id}
+                              className="rounded-2xl border border-support bg-mint/40 px-4 py-3"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-semibold text-ink">
+                                  {a.service}
+                                </p>
+                                <span className="rounded-full bg-white px-3 py-0.5 text-xs font-semibold tabular-nums text-sage ring-1 ring-support">
+                                  {formatDateCL(a.date)} · {a.time}
+                                </span>
+                              </div>
+                              {a.notes && (
+                                <p className="mt-1.5 text-sm text-sage">
+                                  {a.notes}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
                     {done.length > 0 && (
                       <div className="mt-6">
                         <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-sage">
                           <CheckCircle size={16} weight="duotone" />
-                          Realizados anteriormente
+                          Hitos realizados anteriormente
                         </h3>
                         <ul className="mt-3 flex flex-col gap-2">
                           {done.map((m) => (

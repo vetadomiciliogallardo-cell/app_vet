@@ -48,6 +48,39 @@ function cleanPhone(phone: string) {
   return phone.replace(/\D/g, "");
 }
 
+function formatDateCL(iso: string) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
+function getNextUpcomingMilestone(
+  p: Patient,
+  maxDays = 15
+): { milestone: CareMilestone; isOverdue: boolean } | null {
+  const pending = (p.milestones ?? [])
+    .filter((m) => !m.done && m.dueDate)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  if (pending.length === 0) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const limit = new Date(today);
+  limit.setDate(limit.getDate() + maxDays);
+
+  for (const m of pending) {
+    const [y, mo, d] = m.dueDate.split("-").map(Number);
+    if (!y || !mo || !d) continue;
+    const due = new Date(y, mo - 1, d);
+    if (due <= limit) {
+      return { milestone: m, isOverdue: due < today };
+    }
+  }
+  return null;
+}
+
 export default function PatientsView({ query }: { query: string }) {
   const patients = useData((s) => s.patients);
   const savePatient = useData((s) => s.savePatient);
@@ -58,6 +91,7 @@ export default function PatientsView({ query }: { query: string }) {
   const [form, setForm] = useState<Omit<Patient, "id">>(EMPTY);
   const [error, setError] = useState("");
   const [localQuery, setLocalQuery] = useState("");
+  const [filterMode, setFilterMode] = useState<"todos" | "proximos">("todos");
   const [page, setPage] = useState(1);
 
   const [newMilestone, setNewMilestone] =
@@ -67,10 +101,26 @@ export default function PatientsView({ query }: { query: string }) {
 
   useEffect(() => {
     setPage(1);
-  }, [effectiveQuery]);
+  }, [effectiveQuery, filterMode]);
+
+  const upcomingCount = useMemo(
+    () => patients.filter((p) => getNextUpcomingMilestone(p, 15) !== null).length,
+    [patients]
+  );
 
   const filtered = useMemo(() => {
-    const list = [...patients].reverse(); // los últimos registrados primero
+    let list = [...patients].reverse(); // los últimos registrados primero
+
+    if (filterMode === "proximos") {
+      list = list
+        .filter((p) => getNextUpcomingMilestone(p, 15) !== null)
+        .sort((a, b) => {
+          const ma = getNextUpcomingMilestone(a, 15)?.milestone.dueDate ?? "";
+          const mb = getNextUpcomingMilestone(b, 15)?.milestone.dueDate ?? "";
+          return ma.localeCompare(mb);
+        });
+    }
+
     if (!effectiveQuery) return list;
     return list.filter((p) =>
       [
@@ -88,7 +138,7 @@ export default function PatientsView({ query }: { query: string }) {
         .toLowerCase()
         .includes(effectiveQuery)
     );
-  }, [patients, effectiveQuery]);
+  }, [patients, effectiveQuery, filterMode]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -166,13 +216,18 @@ export default function PatientsView({ query }: { query: string }) {
     setOpen(false);
   };
 
-  const sharePortalLink = (p: Patient) => {
+  const shareWhatsApp = (p: Patient) => {
     const digits = cleanPhone(p.phone);
     if (!digits) return;
     const origin =
       typeof window !== "undefined" ? window.location.origin : "";
     const portalUrl = `${origin}/mi-mascota?tel=${encodeURIComponent(digits)}`;
-    const msg = `Hola ${p.owner}, aquí puedes revisar la ficha y próximas fechas de ${p.pet}: ${portalUrl}`;
+    const upcoming = getNextUpcomingMilestone(p, 15);
+
+    const msg = upcoming
+      ? `Hola ${p.owner}, te recordamos desde Vet a Domicilio que a ${p.pet} le corresponde su ${MILESTONE_LABEL[upcoming.milestone.kind].toLowerCase()}: ${upcoming.milestone.title} (${formatDateCL(upcoming.milestone.dueDate)}). ¿Te gustaría agendar una hora?\n\nPuedes revisar su ficha aquí: ${portalUrl}`
+      : `Hola ${p.owner}, aquí puedes revisar la ficha y próximas fechas de ${p.pet}: ${portalUrl}`;
+
     const waNumber = digits.startsWith("56") ? digits : `56${digits}`;
     window.open(
       `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`,
@@ -202,10 +257,48 @@ export default function PatientsView({ query }: { query: string }) {
               className="w-full rounded-full border border-support bg-white py-2 pl-9 pr-4 text-[14px] text-ink outline-none placeholder:text-sage/70 focus:border-brand focus:ring-2 focus:ring-brand/15"
             />
           </div>
+
+          <div className="inline-flex items-center rounded-full bg-white p-1 ring-1 ring-support">
+            <button
+              type="button"
+              onClick={() => setFilterMode("todos")}
+              className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                filterMode === "todos"
+                  ? "bg-brand text-white"
+                  : "text-sage hover:text-brand"
+              }`}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterMode("proximos")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                filterMode === "proximos"
+                  ? "bg-brand text-white"
+                  : "text-sage hover:text-brand"
+              }`}
+            >
+              <CalendarBlank size={14} weight="bold" />
+              Próximos 15 días
+              {upcomingCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                    filterMode === "proximos"
+                      ? "bg-white/20 text-white"
+                      : "bg-coral/15 text-[#A83A1E]"
+                  }`}
+                >
+                  {upcomingCount}
+                </span>
+              )}
+            </button>
+          </div>
+
           <p className="text-[14px] text-sage">
             {filtered.length}{" "}
             {filtered.length === 1 ? "paciente" : "pacientes"}
-            {effectiveQuery ? " encontrados" : " registrados"}
+            {effectiveQuery ? " encontrados" : ""}
           </p>
         </div>
 
@@ -235,6 +328,7 @@ export default function PatientsView({ query }: { query: string }) {
             </thead>
             <tbody>
               {rows.map((p, i) => {
+                const upcoming = getNextUpcomingMilestone(p, 15);
                 const pendingCount = (p.milestones ?? []).filter(
                   (m) => !m.done
                 ).length;
@@ -248,12 +342,25 @@ export default function PatientsView({ query }: { query: string }) {
                     <td className="px-5 py-3.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-ink">{p.pet}</p>
-                        {pendingCount > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-support px-2 py-0.5 text-[11px] font-semibold text-brand">
+                        {upcoming ? (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              upcoming.isOverdue
+                                ? "bg-coral/15 text-[#A83A1E]"
+                                : "bg-amber-100 text-amber-900"
+                            }`}
+                          >
                             <CalendarBlank size={12} weight="bold" />
-                            {pendingCount}{" "}
-                            {pendingCount === 1 ? "pend." : "pend."}
+                            {upcoming.milestone.title} ·{" "}
+                            {formatDateCL(upcoming.milestone.dueDate)}
                           </span>
+                        ) : (
+                          pendingCount > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-support px-2 py-0.5 text-[11px] font-semibold text-brand">
+                              <CalendarBlank size={12} weight="bold" />
+                              {pendingCount} pend.
+                            </span>
+                          )
                         )}
                       </div>
                       {p.alerts && (
@@ -291,9 +398,17 @@ export default function PatientsView({ query }: { query: string }) {
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => sharePortalLink(p)}
-                          title="Enviar ficha por WhatsApp"
-                          aria-label={`Enviar ficha de ${p.pet} por WhatsApp`}
+                          onClick={() => shareWhatsApp(p)}
+                          title={
+                            upcoming
+                              ? `Enviar recordatorio de ${upcoming.milestone.title} por WhatsApp`
+                              : "Enviar ficha por WhatsApp"
+                          }
+                          aria-label={
+                            upcoming
+                              ? `Enviar recordatorio de ${p.pet} por WhatsApp`
+                              : `Enviar ficha de ${p.pet} por WhatsApp`
+                          }
                           className="grid h-9 w-9 place-items-center rounded-full bg-emerald-100 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white"
                         >
                           <WhatsappLogo size={17} weight="fill" />
@@ -322,7 +437,9 @@ export default function PatientsView({ query }: { query: string }) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-5 py-10 text-center text-sage">
-                    No hay pacientes que coincidan con la búsqueda.
+                    {filterMode === "proximos"
+                      ? "No hay mascotas con vacunas, desparasitaciones ni controles próximos en los siguientes 15 días."
+                      : "No hay pacientes que coincidan con la búsqueda."}
                   </td>
                 </tr>
               )}
