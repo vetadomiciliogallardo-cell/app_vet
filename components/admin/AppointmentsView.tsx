@@ -135,7 +135,8 @@ export default function AppointmentsView({ query }: { query: string }) {
         age: extra.age?.trim() || "",
         owner: a.owner,
         phone: a.phone,
-        notes: noteParts.join(" · "),
+        notes: "",
+        extraInfo: noteParts.join(" · "),
         alerts: "",
       });
       savedNames.push(extra.pet.trim());
