@@ -33,6 +33,7 @@ const EMPTY: Omit<Patient, "id"> = {
   phone: "",
   notes: "",
   alerts: "",
+  extraInfo: "",
   milestones: [],
 };
 
@@ -109,7 +110,7 @@ export default function PatientsView({ query }: { query: string }) {
   );
 
   const filtered = useMemo(() => {
-    let list = [...patients].reverse(); // los últimos registrados primero
+    let list = [...patients].reverse();
 
     if (filterMode === "proximos") {
       list = list
@@ -133,6 +134,7 @@ export default function PatientsView({ query }: { query: string }) {
         p.phone,
         p.alerts ?? "",
         p.notes ?? "",
+        p.extraInfo ?? "",
       ]
         .join(" ")
         .toLowerCase()
@@ -164,6 +166,7 @@ export default function PatientsView({ query }: { query: string }) {
       ...p,
       weight: p.weight ?? "",
       alerts: p.alerts ?? "",
+      extraInfo: p.extraInfo ?? "",
       milestones: p.milestones ? [...p.milestones] : [],
     });
     setNewMilestone(EMPTY_MILESTONE);
@@ -314,7 +317,7 @@ export default function PatientsView({ query }: { query: string }) {
 
       <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-support">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] border-collapse text-left text-[14px]">
+          <table className="w-full min-w-[980px] border-collapse text-left text-[14px]">
             <thead>
               <tr className="border-b border-support text-[12px] uppercase tracking-[0.12em] text-sage">
                 <th className="px-5 py-3.5 font-semibold">Mascota</th>
@@ -323,6 +326,7 @@ export default function PatientsView({ query }: { query: string }) {
                 <th className="px-5 py-3.5 font-semibold">Edad</th>
                 <th className="px-5 py-3.5 font-semibold">Dueño</th>
                 <th className="px-5 py-3.5 font-semibold">Teléfono</th>
+                <th className="px-5 py-3.5 font-semibold">Recordatorio</th>
                 <th className="px-5 py-3.5 text-right font-semibold">Acciones</th>
               </tr>
             </thead>
@@ -363,11 +367,6 @@ export default function PatientsView({ query }: { query: string }) {
                           )
                         )}
                       </div>
-                      {p.alerts && (
-                        <span className="mt-1 inline-block rounded-full bg-coral/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#A83A1E]">
-                          ⚠ {p.alerts}
-                        </span>
-                      )}
                       {p.notes && (
                         <p className="mt-0.5 max-w-[26ch] truncate text-[13px] text-sage">
                           {p.notes}
@@ -393,6 +392,13 @@ export default function PatientsView({ query }: { query: string }) {
                     <td className="px-5 py-3.5 text-ink">{p.owner}</td>
                     <td className="px-5 py-3.5 tabular-nums text-sage">
                       {p.phone}
+                    </td>
+                    <td className="max-w-[220px] px-5 py-3.5 text-[13px] text-sage">
+                      {p.alerts ? (
+                        <p className="line-clamp-2 text-ink">{p.alerts}</p>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex justify-end gap-2">
@@ -436,7 +442,7 @@ export default function PatientsView({ query }: { query: string }) {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-sage">
+                  <td colSpan={8} className="px-5 py-10 text-center text-sage">
                     {filterMode === "proximos"
                       ? "No hay mascotas con vacunas, desparasitaciones ni controles próximos en los siguientes 15 días."
                       : "No hay pacientes que coincidan con la búsqueda."}
@@ -582,13 +588,15 @@ export default function PatientsView({ query }: { query: string }) {
                 />
               </label>
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-[13px] font-semibold text-sage">Notas</span>
+                <span className="text-[13px] font-semibold text-sage">
+                  Notas de la doctora (visible en la ficha del dueño)
+                </span>
                 <textarea
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                   rows={2}
                   className={field}
-                  placeholder="Alergias, tratamientos previos, observaciones…"
+                  placeholder="Indicaciones, recomendaciones o comentarios para el dueño…"
                 />
               </label>
             </div>
@@ -695,6 +703,22 @@ export default function PatientsView({ query }: { query: string }) {
                 </ul>
               )}
             </div>
+
+            {/* Información extra ubicada al final */}
+            <label className="mt-5 flex flex-col gap-1.5">
+              <span className="text-[13px] font-semibold text-sage">
+                Información extra (motivo, dirección, referencia de llegada)
+              </span>
+              <textarea
+                value={form.extraInfo ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, extraInfo: e.target.value })
+                }
+                rows={2}
+                className={field}
+                placeholder="Motivo inicial, dirección, referencias de la cita…"
+              />
+            </label>
 
             {error && (
               <p className="mt-4 rounded-xl bg-coral/12 px-4 py-2.5 text-[14px] font-medium text-[#A83A1E]">

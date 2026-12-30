@@ -327,6 +327,7 @@ export interface Patient {
   notes: string;
   alerts?: string; // recordatorio o condición crónica
   weight?: string; // ej: "12.5 kg"
+  extraInfo?: string
   milestones?: CareMilestone[]; // próximas vacunas, desparasitaciones, controles, exámenes
 }
 export const SPECIES_LABEL: Record<Species, string> = {
