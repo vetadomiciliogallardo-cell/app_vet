@@ -407,8 +407,8 @@ export default function AppointmentsView({ query }: { query: string }) {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-[600px] rounded-[28px] bg-white p-6 shadow-xl ring-1 ring-support">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 py-8 backdrop-blur-xs">
+          <div className="my-auto w-full max-w-[600px] rounded-[28px] bg-white p-6 shadow-xl ring-1 ring-support">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="font-display text-[22px] font-bold text-ink">
