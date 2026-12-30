@@ -49,7 +49,7 @@ const NAV: { id: Tab; label: string; Icon: typeof SquaresFour }[] = [
   { id: "comunas", label: "Comunas", Icon: MapPin },
   { id: "servicios", label: "Servicios", Icon: Stethoscope },
   { id: "horarios", label: "Horarios", Icon: Clock },
-  { id: "noticias", label: "Noticias", Icon: Newspaper },
+  { id: "noticias", label: "Portafolio U", Icon: Newspaper },
 ];
 
 const SESSION_KEY = "vetcare:session";

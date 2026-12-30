@@ -90,7 +90,7 @@ export default function NewsView({ query }: { query: string }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[14px] text-sage">
-          {rows.length} {rows.length === 1 ? "noticia publicada" : "noticias publicadas"}
+          {rows.length} {rows.length === 1 ? "entrada publicada" : "entradas publicadas"}
         </p>
         <button
           type="button"
@@ -98,7 +98,7 @@ export default function NewsView({ query }: { query: string }) {
           className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-brand-soft"
         >
           <Plus size={17} weight="bold" />
-          Nueva noticia
+          Nuevo Portafolio
         </button>
       </div>
 
@@ -108,10 +108,10 @@ export default function NewsView({ query }: { query: string }) {
             <Newspaper size={24} weight="duotone" />
           </div>
           <p className="mt-4 text-[15px] font-semibold text-ink">
-            Aún no hay noticias publicadas
+            Aún no hay entradas publicadas
           </p>
           <p className="mt-1 text-[14px] text-sage">
-            Haz clic en “Nueva noticia” para agregar operativos, participaciones o novedades.
+            Haz clic en “Nuevo Portafolio” para agregar trabajos, operativos o actividades universitarias.
           </p>
         </div>
       ) : (
@@ -176,7 +176,7 @@ export default function NewsView({ query }: { query: string }) {
           >
             <div className="flex items-start justify-between gap-4">
               <h2 className="font-display text-[22px] font-bold tracking-tight text-ink">
-                {editing ? "Editar noticia" : "Nueva noticia"}
+                {editing ? "Editar" : "Agregar al portafolio"}
               </h2>
               <button
                 type="button"

@@ -1,9 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, PencilSimple, Trash, X } from "@phosphor-icons/react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Plus,
+  PencilSimple,
+  Trash,
+  X,
+  MagnifyingGlass,
+} from "@phosphor-icons/react";
 import { useData } from "@/lib/store";
 import { SPECIES_LABEL, type Patient, type Species } from "@/lib/types";
+
+const PAGE_SIZE = 10;
 
 const EMPTY: Omit<Patient, "id"> = {
   pet: "",
@@ -25,18 +33,34 @@ export default function PatientsView({ query }: { query: string }) {
   const [editing, setEditing] = useState<Patient | null>(null);
   const [form, setForm] = useState<Omit<Patient, "id">>(EMPTY);
   const [error, setError] = useState("");
+  const [localQuery, setLocalQuery] = useState("");
+  const [page, setPage] = useState(1);
 
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return patients.filter((p) =>
-      q
-        ? [p.pet, p.owner, p.breed, p.phone, p.alerts ?? ""]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)
-        : true
+  const effectiveQuery = (localQuery || query).trim().toLowerCase();
+
+  useEffect(() => {
+    setPage(1);
+  }, [effectiveQuery]);
+
+  const filtered = useMemo(() => {
+    const list = [...patients].reverse(); // los últimos registrados primero
+    if (!effectiveQuery) return list;
+    return list.filter((p) =>
+      [p.pet, p.owner, p.breed, p.age, p.species, p.phone, p.alerts ?? "", p.notes ?? ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(effectiveQuery)
     );
-  }, [patients, query]);
+  }, [patients, effectiveQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  const rows = useMemo(
+    () =>
+      filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filtered, currentPage]
+  );
 
   const startNew = () => {
     setEditing(null);
@@ -68,9 +92,28 @@ export default function PatientsView({ query }: { query: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px] text-sage">
-          {rows.length} {rows.length === 1 ? "paciente" : "pacientes"} registrados
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-72">
+            <MagnifyingGlass
+              size={16}
+              weight="bold"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sage"
+            />
+            <input
+              type="search"
+              value={localQuery}
+              onChange={(e) => setLocalQuery(e.target.value)}
+              placeholder="Buscar mascota, dueño, teléfono..."
+              className="w-full rounded-full border border-support bg-white py-2 pl-9 pr-4 text-[14px] text-ink outline-none placeholder:text-sage/70 focus:border-brand focus:ring-2 focus:ring-brand/15"
+            />
+          </div>
+          <p className="text-[14px] text-sage">
+            {filtered.length}{" "}
+            {filtered.length === 1 ? "paciente" : "pacientes"}
+            {effectiveQuery ? " encontrados" : " registrados"}
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={startNew}
@@ -158,6 +201,37 @@ export default function PatientsView({ query }: { query: string }) {
           </table>
         </div>
       </div>
+
+      {filtered.length > PAGE_SIZE && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-1 text-[14px] text-sage">
+          <p>
+            Mostrando {(currentPage - 1) * PAGE_SIZE + 1}–
+            {Math.min(currentPage * PAGE_SIZE, filtered.length)} de{" "}
+            {filtered.length} pacientes
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="rounded-full bg-white px-4 py-1.5 font-semibold text-ink ring-1 ring-support hover:text-brand disabled:opacity-40"
+            >
+              Anterior
+            </button>
+            <span className="px-2 font-semibold text-ink">
+              Página {currentPage} de {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="rounded-full bg-white px-4 py-1.5 font-semibold text-ink ring-1 ring-support hover:text-brand disabled:opacity-40"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      )}
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 p-4 py-10">

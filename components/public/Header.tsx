@@ -219,13 +219,13 @@ export default function Header() {
                   <Newspaper size={18} weight="duotone" />
                 </div>
                 <h3 className="font-display text-[18px] font-bold text-ink">
-                  Noticias y participaciones
+                  Portafolio y experiencia universitaria.
                 </h3>
               </div>
 
               {noticias.length === 0 ? (
                 <div className="mt-3 rounded-[20px] bg-white p-5 text-center text-[14px] text-sage ring-1 ring-support">
-                  Próximamente publicaremos novedades y actividades en terreno.
+                  Próximamente publicaremos trabajos, operativos y actividades universitarias.
                 </div>
               ) : (
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -9,6 +9,7 @@ export default function Hero() {
   const hydrate = useStore((s) => s.hydrate);
   const whatsapp = useStore((s) => s.settings.contact.whatsapp);
   const services = useStore((s) => s.settings.services);
+  const comunas = useStore((s) => s.settings.comunas);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -20,6 +21,7 @@ export default function Hero() {
     .map((s) => Number(s.price))
     .filter((p) => Number.isFinite(p) && p > 0);
   const minPrice = prices.length > 0 ? Math.min(...prices) : null;
+  const comunasCount = comunas.length;
 
   return (
     <section id="inicio" className="relative overflow-hidden bg-mint">
@@ -86,7 +88,11 @@ export default function Hero() {
             >
               <p className="text-xs font-medium text-sage">Comunas</p>
               <p className="mt-1 font-display text-lg font-bold text-ink">
-                Disponibilidad en las 17 comunas
+                {mounted
+                  ? `Disponibilidad en ${comunasCount} ${
+                      comunasCount === 1 ? "comuna" : "comunas"
+                    }`
+                  : "—"}
               </p>
             </a>
             <div className="col-span-2 rounded-xl border border-border bg-white/70 p-3.5 sm:col-span-1">
