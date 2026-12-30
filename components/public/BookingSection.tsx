@@ -79,6 +79,35 @@ export default function BookingSection() {
     hydrate();
     setMinDate(todayISO());
   }, [hydrate]);
+  useEffect(() => {
+    hydrate();
+    setMinDate(todayISO());
+  }, [hydrate]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const owner = params.get("owner");
+    const phone = params.get("phone");
+    const pet = params.get("pet");
+    const species = params.get("species");
+    const breed = params.get("breed");
+    const age = params.get("age");
+
+    if (!owner && !phone && !pet) return;
+
+    setForm((prev) => ({
+      ...prev,
+      ...(owner ? { owner } : {}),
+      ...(phone ? { phone } : {}),
+      ...(pet ? { pet } : {}),
+      ...(species === "perro" || species === "gato" || species === "otro"
+        ? { species }
+        : {}),
+      ...(breed ? { breed } : {}),
+      ...(age ? { age } : {}),
+    }));
+  }, []);
 
   const durationHours = petCount + 1; // 1 h por mascota + 1 h traslado
 
@@ -202,7 +231,7 @@ export default function BookingSection() {
       durationHours,
       additionalPets: cleanExtras,
     });
-    
+
     fetch("/api/notify-telegram", {
        method: "POST",
        headers: { "Content-Type": "application/json" },

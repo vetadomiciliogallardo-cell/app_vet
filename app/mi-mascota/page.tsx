@@ -206,13 +206,19 @@ function PetPortalContent() {
                         </p>
                       </div>
 
-                      <Link
-                        href="/#agendar"
+                        <Link
+                        href={`/?owner=${encodeURIComponent(p.owner)}&phone=${encodeURIComponent(
+                            p.phone
+                        )}&pet=${encodeURIComponent(p.pet)}&species=${encodeURIComponent(
+                            p.species
+                        )}&breed=${encodeURIComponent(p.breed ?? "")}&age=${encodeURIComponent(
+                            p.age ?? ""
+                        )}#agendar`}
                         className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-soft"
-                      >
+                        >
                         Agendar control
                         <ArrowRight size={14} weight="bold" />
-                      </Link>
+                        </Link>
                     </div>
 
                     <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">

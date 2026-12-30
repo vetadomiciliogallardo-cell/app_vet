@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { WhatsappLogo, ArrowRight, MapPin, Clock, ShieldCheck } from "@phosphor-icons/react";
+import Link from "next/link";
+import { PawPrint, ArrowRight, MapPin, Clock, ShieldCheck } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
-import { waLink, clp } from "@/lib/dates";
+import { clp } from "@/lib/dates";
 
 export default function Hero() {
   const hydrate = useStore((s) => s.hydrate);
-  const whatsapp = useStore((s) => s.settings.contact.whatsapp);
   const services = useStore((s) => s.settings.services);
   const comunas = useStore((s) => s.settings.comunas);
   const [mounted, setMounted] = useState(false);
@@ -55,18 +55,13 @@ export default function Hero() {
               Agendar hora
               <ArrowRight className="size-4" weight="bold" />
             </a>
-            <a
-              href={waLink(
-                whatsapp,
-                "Hola Dra. Claudia Gallardo, quisiera consultar por una atención veterinaria a domicilio."
-              )}
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              href="/mi-mascota"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand/25 bg-white px-6 py-3.5 text-base font-semibold text-brand transition-colors hover:border-brand hover:bg-cream"
             >
-              <WhatsappLogo className="size-5" weight="fill" />
-              WhatsApp
-            </a>
+              <PawPrint className="size-5" weight="duotone" />
+              Ver ficha de mi mascota
+            </Link>
           </div>
 
           <dl className="mt-9 grid grid-cols-2 gap-4 sm:grid-cols-3">

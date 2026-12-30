@@ -11,6 +11,7 @@ import {
   Stethoscope,
   Newspaper,
   CalendarBlank,
+  PawPrint,
 } from "@phosphor-icons/react";
 import Logo from "@/components/Logo";
 import { useStore } from "@/lib/store";
@@ -80,6 +81,13 @@ export default function Header() {
 
           <div className="flex items-center gap-2">
             <Link
+              href="/mi-mascota"
+              className="hidden items-center gap-1.5 rounded-lg border border-brand/30 bg-white px-3 py-2 text-sm font-semibold text-brand transition-colors hover:border-brand hover:bg-support sm:flex"
+            >
+              <PawPrint className="size-4" weight="duotone" />
+              Mi mascota
+            </Link>
+            <Link
               href="/admin"
               className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-sage transition-colors hover:border-brand hover:text-brand sm:flex"
             >
@@ -132,6 +140,14 @@ export default function Header() {
               >
                 Quiénes somos
               </button>
+              <Link
+                href="/mi-mascota"
+                onClick={() => setOpen(false)}
+                className="mt-1 flex items-center gap-2 rounded-lg border border-brand/30 bg-white px-3 py-2.5 text-sm font-semibold text-brand"
+              >
+                <PawPrint className="size-4" weight="duotone" />
+                Mi mascota (ver ficha)
+              </Link>
               <Link
                 href="/admin"
                 onClick={() => setOpen(false)}
