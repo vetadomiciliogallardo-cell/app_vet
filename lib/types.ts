@@ -106,6 +106,7 @@ export interface Appointment {
   durationHours?: number;
   /** Mascotas adicionales atendidas en la misma visita. */
   additionalPets?: ExtraPet[];
+  calendarEventId?: string;
 }
 
 export interface ClinicalRecord {

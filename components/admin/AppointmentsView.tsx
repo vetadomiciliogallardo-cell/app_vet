@@ -266,9 +266,47 @@ export default function AppointmentsView({ query }: { query: string }) {
                         <select
                           aria-label={`Cambiar estado de la cita ${a.code}`}
                           value={a.status}
-                          onChange={(e) =>
-                            setStatus(a.id, e.target.value as AppointmentStatus)
-                          }
+                          onChange={async (e) => {
+                            const nextStatus = e.target.value as AppointmentStatus;
+                            setStatus(a.id, nextStatus);
+
+                            // Si pasa a confirmada y aún no tiene evento en Calendar -> lo crea
+                            if (nextStatus === "confirmada" && !a.calendarEventId) {
+                              try {
+                                const res = await fetch("/api/calendar", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify(a),
+                                });
+                                const data = await res.json();
+                                if (data.ok && data.eventId) {
+                                  updateAppointment(a.id, {
+                                    calendarEventId: data.eventId,
+                                  });
+                                }
+                              } catch {
+                                /* error silencioso de red */
+                              }
+                            }
+
+                            // Si pasa a cancelada y tenía evento -> lo elimina del Calendar
+                            if (nextStatus === "cancelada" && a.calendarEventId) {
+                              try {
+                                await fetch("/api/calendar", {
+                                  method: "DELETE",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    eventId: a.calendarEventId,
+                                  }),
+                                });
+                                updateAppointment(a.id, {
+                                  calendarEventId: undefined,
+                                });
+                              } catch {
+                                /* error silencioso de red */
+                              }
+                            }
+                          }}
                           className="rounded-full border border-support bg-white px-2.5 py-1 text-[13px] font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
                         >
                           {STATUSES.map((s) => (
@@ -325,7 +363,26 @@ export default function AppointmentsView({ query }: { query: string }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => remove(a.id)}
+                          onClick={async () => {
+                            const ok = window.confirm(
+                              `¿Seguro que deseas eliminar la cita ${a.code} de ${a.owner} (${a.pet})?\n\nSe eliminará de la base de datos${
+                                a.calendarEventId ? " y de Google Calendar" : ""
+                              }.`
+                            );
+                            if (!ok) return;
+
+                            if (a.calendarEventId) {
+                              await fetch("/api/calendar", {
+                                method: "DELETE",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  eventId: a.calendarEventId,
+                                }),
+                              }).catch(() => {});
+                            }
+
+                            remove(a.id);
+                          }}
                           aria-label={`Eliminar cita ${a.code}`}
                           title={`Eliminar cita ${a.code}`}
                           className="inline-grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"

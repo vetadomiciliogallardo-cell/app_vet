@@ -202,6 +202,13 @@ export default function BookingSection() {
       durationHours,
       additionalPets: cleanExtras,
     });
+    
+    fetch("/api/notify-telegram", {
+       method: "POST",
+       headers: { "Content-Type": "application/json" },
+       body: JSON.stringify(created),
+    }).catch(() => {});
+
     setConfirmed(created);
     setForm({
       owner: "",
