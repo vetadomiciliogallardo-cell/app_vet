@@ -268,15 +268,13 @@ function PetPortalContent() {
                       </div>
                     </dl>
 
-                    {p.alerts && (
-                      <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-coral/12 p-4 text-sm text-[#A83A1E]">
-                        <Warning
-                          size={18}
-                          weight="fill"
-                          className="mt-0.5 shrink-0"
-                        />
-                        <p>
-                          <strong>Recordatorio importante:</strong> {p.alerts}
+                    {p.notes && (
+                      <div className="mt-5 rounded-2xl bg-mint/70 p-4 text-sm text-sage ring-1 ring-support">
+                        <p className="text-xs font-bold uppercase tracking-wide text-brand">
+                          Notas de la mascota
+                        </p>
+                        <p className="mt-1 whitespace-pre-line text-ink">
+                          {p.notes}
                         </p>
                       </div>
                     )}
