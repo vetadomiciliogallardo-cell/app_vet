@@ -150,24 +150,63 @@ export default function AppointmentsView({ query }: { query: string }) {
     }
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editing) return;
-    const service = settings.services.find((s) => s.name === editing.service);
-    const comuna = settings.comunas.find((c) => c.name === editing.comuna);
-    const price = service?.price ?? editing.price;
-    const fee = comuna?.fee ?? editing.fee;
-    updateAppointment(editing.id, {
-      ...editing,
-      serviceId: service?.id ?? editing.serviceId,
-      serviceName: editing.service,
-      price,
-      fee,
-      total: price + fee,
-    });
-    setEditing(null);
-  };
+    const handleSaveEdit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editing) return;
+        const service = settings.services.find((s) => s.name === editing.service);
+        const comuna = settings.comunas.find((c) => c.name === editing.comuna);
+        const price = service?.price ?? editing.price;
+        const fee = comuna?.fee ?? editing.fee;
 
+        const updated: Appointment = {
+          ...editing,
+          serviceId: service?.id ?? editing.serviceId,
+          serviceName: editing.service,
+          price,
+          fee,
+          total: price + fee,
+        };
+
+        let nextCalendarEventId = updated.calendarEventId;
+
+        // 1. Si ya tenía evento en Calendar y se va a reprogramar o cancelar, borramos el anterior
+        if (updated.calendarEventId) {
+          try {
+            await fetch("/api/calendar", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ eventId: updated.calendarEventId }),
+            });
+            nextCalendarEventId = undefined;
+          } catch {
+            /* error silencioso de red */
+          }
+        }
+
+        // 2. Si el estado es confirmada, creamos el evento actualizado en Calendar
+        if (updated.status === "confirmada") {
+          try {
+            const res = await fetch("/api/calendar", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(updated),
+            });
+            const data = await res.json();
+            if (data.ok && data.eventId) {
+              nextCalendarEventId = data.eventId;
+            }
+          } catch {
+            /* error silencioso de red */
+          }
+        }
+
+        updateAppointment(updated.id, {
+          ...updated,
+          calendarEventId: nextCalendarEventId,
+        });
+        setEditing(null);
+      };
+  
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
