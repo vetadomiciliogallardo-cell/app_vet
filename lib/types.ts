@@ -292,6 +292,30 @@ export const DEFAULT_CONTACT: ContactConfig = {
   city: "Santiago, Chile",
 };
 
+export type MilestoneKind =
+  | "vacuna"
+  | "desparasitacion"
+  | "control"
+  | "examen"
+  | "otro";
+
+export interface CareMilestone {
+  id: string;
+  kind: MilestoneKind;
+  title: string; // ej: "Vacuna séxtuple", "Pipeta antiparasitaria"
+  dueDate: string; // YYYY-MM-DD
+  done?: boolean;
+  notes?: string;
+}
+
+export const MILESTONE_LABEL: Record<MilestoneKind, string> = {
+  vacuna: "Vacuna",
+  desparasitacion: "Desparasitación",
+  control: "Control",
+  examen: "Examen",
+  otro: "Otro",
+};
+
 export interface Patient {
   id: string;
   pet: string;
@@ -301,9 +325,10 @@ export interface Patient {
   owner: string;
   phone: string;
   notes: string;
-  alerts?: string; // recordatorio o condición crónica (ej. "Alergia a penicilina", "Muerde si se asusta")
+  alerts?: string; // recordatorio o condición crónica
+  weight?: string; // ej: "12.5 kg"
+  milestones?: CareMilestone[]; // próximas vacunas, desparasitaciones, controles, exámenes
 }
-
 export const SPECIES_LABEL: Record<Species, string> = {
   perro: "Perro",
   gato: "Gato",

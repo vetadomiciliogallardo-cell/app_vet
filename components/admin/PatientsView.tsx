@@ -7,9 +7,19 @@ import {
   Trash,
   X,
   MagnifyingGlass,
+  WhatsappLogo,
+  Check,
+  CalendarBlank,
 } from "@phosphor-icons/react";
 import { useData } from "@/lib/store";
-import { SPECIES_LABEL, type Patient, type Species } from "@/lib/types";
+import {
+  SPECIES_LABEL,
+  MILESTONE_LABEL,
+  type CareMilestone,
+  type MilestoneKind,
+  type Patient,
+  type Species,
+} from "@/lib/types";
 
 const PAGE_SIZE = 10;
 
@@ -18,11 +28,25 @@ const EMPTY: Omit<Patient, "id"> = {
   species: "perro",
   breed: "",
   age: "",
+  weight: "",
   owner: "",
   phone: "",
   notes: "",
   alerts: "",
+  milestones: [],
 };
+
+const EMPTY_MILESTONE: Omit<CareMilestone, "id"> = {
+  kind: "vacuna",
+  title: "",
+  dueDate: "",
+  notes: "",
+  done: false,
+};
+
+function cleanPhone(phone: string) {
+  return phone.replace(/\D/g, "");
+}
 
 export default function PatientsView({ query }: { query: string }) {
   const patients = useData((s) => s.patients);
@@ -36,6 +60,9 @@ export default function PatientsView({ query }: { query: string }) {
   const [localQuery, setLocalQuery] = useState("");
   const [page, setPage] = useState(1);
 
+  const [newMilestone, setNewMilestone] =
+    useState<Omit<CareMilestone, "id">>(EMPTY_MILESTONE);
+
   const effectiveQuery = (localQuery || query).trim().toLowerCase();
 
   useEffect(() => {
@@ -46,7 +73,17 @@ export default function PatientsView({ query }: { query: string }) {
     const list = [...patients].reverse(); // los últimos registrados primero
     if (!effectiveQuery) return list;
     return list.filter((p) =>
-      [p.pet, p.owner, p.breed, p.age, p.species, p.phone, p.alerts ?? "", p.notes ?? ""]
+      [
+        p.pet,
+        p.owner,
+        p.breed,
+        p.age,
+        p.weight ?? "",
+        p.species,
+        p.phone,
+        p.alerts ?? "",
+        p.notes ?? "",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(effectiveQuery)
@@ -64,16 +101,59 @@ export default function PatientsView({ query }: { query: string }) {
 
   const startNew = () => {
     setEditing(null);
-    setForm(EMPTY);
+    setForm({ ...EMPTY, milestones: [] });
+    setNewMilestone(EMPTY_MILESTONE);
     setError("");
     setOpen(true);
   };
 
   const startEdit = (p: Patient) => {
     setEditing(p);
-    setForm({ ...EMPTY, ...p, alerts: p.alerts ?? "" });
+    setForm({
+      ...EMPTY,
+      ...p,
+      weight: p.weight ?? "",
+      alerts: p.alerts ?? "",
+      milestones: p.milestones ? [...p.milestones] : [],
+    });
+    setNewMilestone(EMPTY_MILESTONE);
     setError("");
     setOpen(true);
+  };
+
+  const addMilestone = () => {
+    if (!newMilestone.title.trim() || !newMilestone.dueDate) return;
+    const item: CareMilestone = {
+      id: `ms_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: newMilestone.kind,
+      title: newMilestone.title.trim(),
+      dueDate: newMilestone.dueDate,
+      notes: newMilestone.notes?.trim() || "",
+      done: false,
+    };
+    setForm((prev) => ({
+      ...prev,
+      milestones: [...(prev.milestones ?? []), item].sort((a, b) =>
+        a.dueDate.localeCompare(b.dueDate)
+      ),
+    }));
+    setNewMilestone(EMPTY_MILESTONE);
+  };
+
+  const toggleMilestone = (id: string) => {
+    setForm((prev) => ({
+      ...prev,
+      milestones: (prev.milestones ?? []).map((m) =>
+        m.id === id ? { ...m, done: !m.done } : m
+      ),
+    }));
+  };
+
+  const removeMilestone = (id: string) => {
+    setForm((prev) => ({
+      ...prev,
+      milestones: (prev.milestones ?? []).filter((m) => m.id !== id),
+    }));
   };
 
   const submit = (e: React.FormEvent) => {
@@ -84,6 +164,21 @@ export default function PatientsView({ query }: { query: string }) {
     }
     savePatient(editing ? { ...form, id: editing.id } : form);
     setOpen(false);
+  };
+
+  const sharePortalLink = (p: Patient) => {
+    const digits = cleanPhone(p.phone);
+    if (!digits) return;
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const portalUrl = `${origin}/mi-mascota?tel=${encodeURIComponent(digits)}`;
+    const msg = `Hola ${p.owner}, aquí puedes revisar la ficha y próximas fechas de ${p.pet}: ${portalUrl}`;
+    const waNumber = digits.startsWith("56") ? digits : `56${digits}`;
+    window.open(
+      `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   const field =
@@ -126,12 +221,12 @@ export default function PatientsView({ query }: { query: string }) {
 
       <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-support">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left text-[14px]">
+          <table className="w-full min-w-[860px] border-collapse text-left text-[14px]">
             <thead>
               <tr className="border-b border-support text-[12px] uppercase tracking-[0.12em] text-sage">
                 <th className="px-5 py-3.5 font-semibold">Mascota</th>
                 <th className="px-5 py-3.5 font-semibold">Especie</th>
-                <th className="px-5 py-3.5 font-semibold">Raza</th>
+                <th className="px-5 py-3.5 font-semibold">Raza / Peso</th>
                 <th className="px-5 py-3.5 font-semibold">Edad</th>
                 <th className="px-5 py-3.5 font-semibold">Dueño</th>
                 <th className="px-5 py-3.5 font-semibold">Teléfono</th>
@@ -139,57 +234,91 @@ export default function PatientsView({ query }: { query: string }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((p, i) => (
-                <tr
-                  key={p.id}
-                  className={`border-b border-support/60 last:border-0 ${
-                    i % 2 === 1 ? "bg-mint" : "bg-white"
-                  }`}
-                >
-                  <td className="px-5 py-3.5">
-                    <p className="font-semibold text-ink">{p.pet}</p>
-                    {p.alerts && (
-                      <span className="mt-1 inline-block rounded-full bg-coral/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#A83A1E]">
-                        ⚠ {p.alerts}
+              {rows.map((p, i) => {
+                const pendingCount = (p.milestones ?? []).filter(
+                  (m) => !m.done
+                ).length;
+                return (
+                  <tr
+                    key={p.id}
+                    className={`border-b border-support/60 last:border-0 ${
+                      i % 2 === 1 ? "bg-mint" : "bg-white"
+                    }`}
+                  >
+                    <td className="px-5 py-3.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-ink">{p.pet}</p>
+                        {pendingCount > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-support px-2 py-0.5 text-[11px] font-semibold text-brand">
+                            <CalendarBlank size={12} weight="bold" />
+                            {pendingCount}{" "}
+                            {pendingCount === 1 ? "pend." : "pend."}
+                          </span>
+                        )}
+                      </div>
+                      {p.alerts && (
+                        <span className="mt-1 inline-block rounded-full bg-coral/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#A83A1E]">
+                          ⚠ {p.alerts}
+                        </span>
+                      )}
+                      {p.notes && (
+                        <p className="mt-0.5 max-w-[26ch] truncate text-[13px] text-sage">
+                          {p.notes}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className="rounded-full bg-support px-3 py-1 text-[13px] font-semibold text-brand">
+                        {SPECIES_LABEL[p.species]}
                       </span>
-                    )}
-                    {p.notes && (
-                      <p className="mt-0.5 max-w-[26ch] truncate text-[13px] text-sage">
-                        {p.notes}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <span className="rounded-full bg-support px-3 py-1 text-[13px] font-semibold text-brand">
-                      {SPECIES_LABEL[p.species]}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3.5 text-sage">{p.breed || "—"}</td>
-                  <td className="px-5 py-3.5 tabular-nums text-sage">{p.age || "—"}</td>
-                  <td className="px-5 py-3.5 text-ink">{p.owner}</td>
-                  <td className="px-5 py-3.5 tabular-nums text-sage">{p.phone}</td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(p)}
-                        aria-label={`Editar ${p.pet}`}
-                        className="grid h-9 w-9 place-items-center rounded-full bg-support text-brand transition-colors hover:bg-brand hover:text-white"
-                      >
-                        <PencilSimple size={17} weight="duotone" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removePatient(p.id)}
-                        aria-label={`Eliminar ${p.pet}`}
-                        className="grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"
-                      >
-                        <Trash size={17} weight="duotone" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-5 py-3.5 text-sage">
+                      <p>{p.breed || "—"}</p>
+                      {p.weight && (
+                        <p className="text-[12px] font-medium text-ink/70">
+                          {p.weight}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 tabular-nums text-sage">
+                      {p.age || "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-ink">{p.owner}</td>
+                    <td className="px-5 py-3.5 tabular-nums text-sage">
+                      {p.phone}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => sharePortalLink(p)}
+                          title="Enviar ficha por WhatsApp"
+                          aria-label={`Enviar ficha de ${p.pet} por WhatsApp`}
+                          className="grid h-9 w-9 place-items-center rounded-full bg-emerald-100 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white"
+                        >
+                          <WhatsappLogo size={17} weight="fill" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(p)}
+                          aria-label={`Editar ${p.pet}`}
+                          className="grid h-9 w-9 place-items-center rounded-full bg-support text-brand transition-colors hover:bg-brand hover:text-white"
+                        >
+                          <PencilSimple size={17} weight="duotone" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removePatient(p.id)}
+                          aria-label={`Eliminar ${p.pet}`}
+                          className="grid h-9 w-9 place-items-center rounded-full bg-coral/12 text-[#A83A1E] transition-colors hover:bg-coral hover:text-white"
+                        >
+                          <Trash size={17} weight="duotone" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-5 py-10 text-center text-sage">
@@ -237,7 +366,7 @@ export default function PatientsView({ query }: { query: string }) {
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 p-4 py-10">
           <form
             onSubmit={submit}
-            className="w-full max-w-[560px] rounded-[28px] bg-white p-6 shadow-[0_30px_70px_-30px_rgba(14,90,85,0.8)]"
+            className="w-full max-w-[620px] rounded-[28px] bg-white p-6 shadow-[0_30px_70px_-30px_rgba(14,90,85,0.8)]"
           >
             <div className="flex items-start justify-between gap-4">
               <h2 className="font-display text-[22px] font-bold tracking-tight text-ink">
@@ -298,6 +427,15 @@ export default function PatientsView({ query }: { query: string }) {
                 />
               </label>
               <label className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-semibold text-sage">Peso</span>
+                <input
+                  value={form.weight ?? ""}
+                  onChange={(e) => setForm({ ...form, weight: e.target.value })}
+                  className={field}
+                  placeholder="12.5 kg"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-sage">Dueño *</span>
                 <input
                   value={form.owner}
@@ -306,7 +444,7 @@ export default function PatientsView({ query }: { query: string }) {
                   placeholder="María Fernández"
                 />
               </label>
-              <label className="flex flex-col gap-1.5">
+              <label className="flex flex-col gap-1.5 sm:col-span-2">
                 <span className="text-[13px] font-semibold text-sage">Teléfono *</span>
                 <input
                   value={form.phone}
@@ -331,11 +469,114 @@ export default function PatientsView({ query }: { query: string }) {
                 <textarea
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  rows={3}
+                  rows={2}
                   className={field}
                   placeholder="Alergias, tratamientos previos, observaciones…"
                 />
               </label>
+            </div>
+
+            {/* Próximas fechas / hitos para el portal del dueño */}
+            <div className="mt-6 rounded-2xl border border-support bg-mint/50 p-4">
+              <p className="text-[14px] font-semibold text-ink">
+                Próximas fechas (vacunas, desparasitación, controles, exámenes)
+              </p>
+              <p className="mt-0.5 text-[12px] text-sage">
+                El dueño podrá ver este calendario desde su portal.
+              </p>
+
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[140px_1fr_140px_auto]">
+                <select
+                  value={newMilestone.kind}
+                  onChange={(e) =>
+                    setNewMilestone({
+                      ...newMilestone,
+                      kind: e.target.value as MilestoneKind,
+                    })
+                  }
+                  className="rounded-xl border border-support bg-white px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand"
+                >
+                  {(Object.keys(MILESTONE_LABEL) as MilestoneKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {MILESTONE_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={newMilestone.title}
+                  onChange={(e) =>
+                    setNewMilestone({ ...newMilestone, title: e.target.value })
+                  }
+                  placeholder="Ej: Vacuna séxtuple"
+                  className="rounded-xl border border-support bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-brand"
+                />
+                <input
+                  type="date"
+                  value={newMilestone.dueDate}
+                  onChange={(e) =>
+                    setNewMilestone({
+                      ...newMilestone,
+                      dueDate: e.target.value,
+                    })
+                  }
+                  className="rounded-xl border border-support bg-white px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand"
+                />
+                <button
+                  type="button"
+                  onClick={addMilestone}
+                  className="inline-flex items-center justify-center rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-brand-soft"
+                >
+                  <Plus size={16} weight="bold" />
+                </button>
+              </div>
+
+              {(form.milestones ?? []).length > 0 && (
+                <ul className="mt-3 flex flex-col gap-2">
+                  {(form.milestones ?? []).map((m) => (
+                    <li
+                      key={m.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[13px] ring-1 ring-support"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleMilestone(m.id)}
+                        className="flex flex-1 items-center gap-2 text-left"
+                      >
+                        <span
+                          className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                            m.done
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-support bg-mint"
+                          }`}
+                        >
+                          {m.done && <Check size={12} weight="bold" />}
+                        </span>
+                        <span
+                          className={
+                            m.done
+                              ? "line-through text-sage"
+                              : "font-medium text-ink"
+                          }
+                        >
+                          {MILESTONE_LABEL[m.kind]}: {m.title}
+                        </span>
+                        <span className="ml-auto tabular-nums text-[12px] text-sage">
+                          {m.dueDate}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeMilestone(m.id)}
+                        aria-label={`Quitar ${m.title}`}
+                        className="text-[#A83A1E] hover:opacity-70"
+                      >
+                        <Trash size={15} weight="duotone" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             {error && (
