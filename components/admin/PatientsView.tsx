@@ -43,6 +43,10 @@ const EMPTY_MILESTONE: Omit<CareMilestone, "id"> = {
   dueDate: "",
   notes: "",
   done: false,
+  brand: "",
+  lot: "",
+  appliedDate: "",
+  vetName: "Dra. Claudia Gallardo",
 };
 
 function cleanPhone(phone: string) {
@@ -176,13 +180,20 @@ export default function PatientsView({ query }: { query: string }) {
 
   const addMilestone = () => {
     if (!newMilestone.title.trim() || !newMilestone.dueDate) return;
+    const isVaccine = newMilestone.kind === "vacuna";
     const item: CareMilestone = {
       id: `ms_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       kind: newMilestone.kind,
       title: newMilestone.title.trim(),
       dueDate: newMilestone.dueDate,
       notes: newMilestone.notes?.trim() || "",
-      done: false,
+      done: isVaccine && Boolean(newMilestone.appliedDate),
+      ...(isVaccine && {
+        brand: newMilestone.brand?.trim() || undefined,
+        lot: newMilestone.lot?.trim() || undefined,
+        appliedDate: newMilestone.appliedDate || undefined,
+        vetName: newMilestone.vetName?.trim() || "Dra. Claudia Gallardo",
+      }),
     };
     setForm((prev) => ({
       ...prev,
@@ -194,11 +205,22 @@ export default function PatientsView({ query }: { query: string }) {
   };
 
   const toggleMilestone = (id: string) => {
+    const today = new Date().toISOString().slice(0, 10);
     setForm((prev) => ({
       ...prev,
-      milestones: (prev.milestones ?? []).map((m) =>
-        m.id === id ? { ...m, done: !m.done } : m
-      ),
+      milestones: (prev.milestones ?? []).map((m) => {
+        if (m.id !== id) return m;
+        const nextDone = !m.done;
+        if (m.kind === "vacuna" && nextDone) {
+          return {
+            ...m,
+            done: true,
+            appliedDate: m.appliedDate || today,
+            vetName: m.vetName || "Dra. Claudia Gallardo",
+          };
+        }
+        return { ...m, done: nextDone };
+      }),
     }));
   };
 
@@ -228,8 +250,8 @@ export default function PatientsView({ query }: { query: string }) {
     const upcoming = getNextUpcomingMilestone(p, 15);
 
     const msg = upcoming
-      ? `Hola ${p.owner}, te recordamos desde Vet a Domicilio que a ${p.pet} le corresponde su ${MILESTONE_LABEL[upcoming.milestone.kind].toLowerCase()}: ${upcoming.milestone.title} (${formatDateCL(upcoming.milestone.dueDate)}). ¿Te gustaría agendar una hora?\n\nPuedes revisar su ficha aquí: ${portalUrl}`
-      : `Hola ${p.owner}, aquí puedes revisar la ficha y próximas fechas de ${p.pet}: ${portalUrl}`;
+      ? `Hola ${p.owner}, te recordamos desde Vet a Domicilio que a ${p.pet} le corresponde su ${MILESTONE_LABEL[upcoming.milestone.kind].toLowerCase()}: ${upcoming.milestone.title} (${formatDateCL(upcoming.milestone.dueDate)}). ¿Te gustaría agendar una hora?\n\nPuedes revisar su ficha y carnet digital aquí: ${portalUrl}`
+      : `Hola ${p.owner}, aquí puedes revisar la ficha y carnet digital de ${p.pet}: ${portalUrl}`;
 
     const waNumber = digits.startsWith("56") ? digits : `56${digits}`;
     window.open(
@@ -604,10 +626,10 @@ export default function PatientsView({ query }: { query: string }) {
             {/* Próximas fechas / hitos para el portal del dueño */}
             <div className="mt-6 rounded-2xl border border-support bg-mint/50 p-4">
               <p className="text-[14px] font-semibold text-ink">
-                Próximas fechas (vacunas, desparasitación, controles, exámenes)
+                Próximas fechas y Carnet Digital de Vacunas
               </p>
               <p className="mt-0.5 text-[12px] text-sage">
-                El dueño podrá ver este calendario desde su portal.
+                El dueño podrá ver este calendario y sus vacunas desde su portal.
               </p>
 
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[140px_1fr_140px_auto]">
@@ -645,6 +667,7 @@ export default function PatientsView({ query }: { query: string }) {
                       dueDate: e.target.value,
                     })
                   }
+                  title="Fecha programada o próxima dosis"
                   className="rounded-xl border border-support bg-white px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand"
                 />
                 <button
@@ -656,20 +679,62 @@ export default function PatientsView({ query }: { query: string }) {
                 </button>
               </div>
 
+              {/* Campos opcionales solo para vacunas (Carnet Digital) */}
+              {newMilestone.kind === "vacuna" && (
+                <div className="mt-2 grid grid-cols-1 gap-2 rounded-xl border border-brand/15 bg-white/70 p-2.5 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    value={newMilestone.brand ?? ""}
+                    onChange={(e) =>
+                      setNewMilestone({
+                        ...newMilestone,
+                        brand: e.target.value,
+                      })
+                    }
+                    placeholder="Marca (ej: Nobivac DHPPi)"
+                    className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
+                  />
+                  <input
+                    type="text"
+                    value={newMilestone.lot ?? ""}
+                    onChange={(e) =>
+                      setNewMilestone({
+                        ...newMilestone,
+                        lot: e.target.value,
+                      })
+                    }
+                    placeholder="Lote / Serie (opcional)"
+                    className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
+                  />
+                  <input
+                    type="date"
+                    value={newMilestone.appliedDate ?? ""}
+                    onChange={(e) =>
+                      setNewMilestone({
+                        ...newMilestone,
+                        appliedDate: e.target.value,
+                      })
+                    }
+                    title="Fecha real aplicada (déjalo vacío si es solo próxima dosis)"
+                    className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
+                  />
+                </div>
+              )}
+
               {(form.milestones ?? []).length > 0 && (
                 <ul className="mt-3 flex flex-col gap-2">
                   {(form.milestones ?? []).map((m) => (
                     <li
                       key={m.id}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[13px] ring-1 ring-support"
+                      className="flex items-start justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[13px] ring-1 ring-support"
                     >
                       <button
                         type="button"
                         onClick={() => toggleMilestone(m.id)}
-                        className="flex flex-1 items-center gap-2 text-left"
+                        className="flex flex-1 items-start gap-2 text-left"
                       >
                         <span
-                          className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
                             m.done
                               ? "border-emerald-600 bg-emerald-600 text-white"
                               : "border-support bg-mint"
@@ -677,16 +742,32 @@ export default function PatientsView({ query }: { query: string }) {
                         >
                           {m.done && <Check size={12} weight="bold" />}
                         </span>
-                        <span
-                          className={
-                            m.done
-                              ? "line-through text-sage"
-                              : "font-medium text-ink"
-                          }
-                        >
-                          {MILESTONE_LABEL[m.kind]}: {m.title}
-                        </span>
-                        <span className="ml-auto tabular-nums text-[12px] text-sage">
+                        <div className="flex-1">
+                          <span
+                            className={
+                              m.done
+                                ? "line-through text-sage"
+                                : "font-medium text-ink"
+                            }
+                          >
+                            {MILESTONE_LABEL[m.kind]}: {m.title}
+                          </span>
+                          {m.kind === "vacuna" &&
+                            (m.brand || m.lot || m.appliedDate) && (
+                              <p className="mt-0.5 text-[11px] text-sage">
+                                {m.brand ? `Marca: ${m.brand}` : ""}
+                                {m.brand && m.lot ? " · " : ""}
+                                {m.lot ? `Lote: ${m.lot}` : ""}
+                                {(m.brand || m.lot) && m.appliedDate
+                                  ? " · "
+                                  : ""}
+                                {m.appliedDate
+                                  ? `Aplicada: ${formatDateCL(m.appliedDate)}`
+                                  : ""}
+                              </p>
+                            )}
+                        </div>
+                        <span className="ml-auto shrink-0 tabular-nums text-[12px] text-sage">
                           {m.dueDate}
                         </span>
                       </button>
@@ -694,7 +775,7 @@ export default function PatientsView({ query }: { query: string }) {
                         type="button"
                         onClick={() => removeMilestone(m.id)}
                         aria-label={`Quitar ${m.title}`}
-                        className="text-[#A83A1E] hover:opacity-70"
+                        className="mt-0.5 text-[#A83A1E] hover:opacity-70"
                       >
                         <Trash size={15} weight="duotone" />
                       </button>

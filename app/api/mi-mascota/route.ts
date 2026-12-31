@@ -39,19 +39,13 @@ export async function GET(req: Request) {
       supabaseAdmin.from("patients").select("id, data"),
       supabaseAdmin.from("appointments").select("id, data"),
     ]);
-    
-  if (patsRes.error || apptsRes.error) {
-        return NextResponse.json(
-            {
-            ok: false,
-            error:
-                patsRes.error?.message ||
-                apptsRes.error?.message ||
-                "No se pudo consultar la base de datos.",
-            },
-            { status: 500 }
-        );
-        }
+
+    if (patsRes.error || apptsRes.error) {
+      return NextResponse.json(
+        { ok: false, error: "No se pudo consultar la base de datos." },
+        { status: 500 }
+      );
+    }
 
     const patients = (patsRes.data ?? [])
       .map((row) => row.data as Patient)

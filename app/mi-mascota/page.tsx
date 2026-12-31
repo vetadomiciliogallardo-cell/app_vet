@@ -20,6 +20,7 @@ import {
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { waLink } from "@/lib/dates";
+import VaccineCard from "@/components/VaccineCard";
 import {
   MILESTONE_LABEL,
   SPECIES_LABEL,
@@ -149,7 +150,7 @@ function PetPortalContent() {
   return (
     <main className="min-h-screen bg-mint pb-20 pt-8 sm:pt-12">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-sage ring-1 ring-support transition-colors hover:text-brand"
@@ -172,7 +173,7 @@ function PetPortalContent() {
           </a>
         </div>
 
-        <header className="mt-8 rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-support sm:p-8">
+        <header className="mt-8 rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-support sm:p-8 print:hidden">
           <span className="inline-flex items-center gap-2 rounded-full bg-support px-3 py-1 text-xs font-semibold tracking-wide text-brand">
             <PawPrint size={14} weight="fill" />
             Portal de Dueños
@@ -280,7 +281,7 @@ function PetPortalContent() {
                         )}&breed=${encodeURIComponent(
                           p.breed ?? ""
                         )}&age=${encodeURIComponent(p.age ?? "")}#agendar`}
-                        className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-soft"
+                        className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-soft print:hidden"
                       >
                         Agendar control
                         <ArrowRight size={14} weight="bold" />
@@ -318,6 +319,8 @@ function PetPortalContent() {
                         </p>
                       </div>
                     )}
+
+                    <VaccineCard patient={p} />
 
                     <div className="mt-6">
                       <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-brand">

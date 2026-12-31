@@ -49,6 +49,7 @@ export interface ContactConfig {
   instagram: string;
   city: string;
 }
+
 export interface NewsItem {
   id: string;
   date: string; // ej: "Diciembre 2026" o "2026-12-28"
@@ -306,7 +307,15 @@ export interface CareMilestone {
   dueDate: string; // YYYY-MM-DD
   done?: boolean;
   notes?: string;
+  // Campos para el Carnet Digital de Vacunas
+  appliedDate?: string; // Fecha real en que se aplicó
+  brand?: string; // Ej: Nobivac DHPPi, Vanguard, Rabisin
+  lot?: string; // Número de lote / serie del frasco
+  stampUrl?: string; // URL opcional de la foto del sticker real
+  vetName?: string; // Ej: Dra. Claudia Gallardo
 }
+
+export type Milestone = CareMilestone;
 
 export const MILESTONE_LABEL: Record<MilestoneKind, string> = {
   vacuna: "Vacuna",
@@ -327,9 +336,10 @@ export interface Patient {
   notes: string;
   alerts?: string; // recordatorio o condición crónica
   weight?: string; // ej: "12.5 kg"
-  extraInfo?: string
+  extraInfo?: string;
   milestones?: CareMilestone[]; // próximas vacunas, desparasitaciones, controles, exámenes
 }
+
 export const SPECIES_LABEL: Record<Species, string> = {
   perro: "Perro",
   gato: "Gato",
