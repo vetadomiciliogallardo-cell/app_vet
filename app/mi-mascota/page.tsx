@@ -148,8 +148,8 @@ function PetPortalContent() {
   };
 
   return (
-    <main className="min-h-screen bg-mint pb-20 pt-8 sm:pt-12">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+    <main className="min-h-screen bg-mint pb-20 pt-8 sm:pt-12 print:min-h-0 print:bg-white print:p-0">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 print:max-w-none print:px-0">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
             href="/"
@@ -218,19 +218,19 @@ function PetPortalContent() {
         </header>
 
         {mounted && activePhone && (
-          <section className="mt-8 flex flex-col gap-6">
+          <section className="mt-8 flex flex-col gap-6 print:mt-0 print:gap-0">
             {loading ? (
-              <div className="rounded-[24px] bg-white p-8 text-center text-sm text-sage ring-1 ring-support">
+              <div className="rounded-[24px] bg-white p-8 text-center text-sm text-sage ring-1 ring-support print:hidden">
                 Buscando la ficha de tu mascota...
               </div>
             ) : searchError ? (
-              <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-support">
+              <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-support print:hidden">
                 <p className="font-display text-lg font-bold text-ink">
                   {searchError}
                 </p>
               </div>
             ) : matchedPets.length === 0 ? (
-              <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-support">
+              <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-support print:hidden">
                 <p className="font-display text-xl font-bold text-ink">
                   No encontramos mascotas con ese número
                 </p>
@@ -252,9 +252,9 @@ function PetPortalContent() {
                 return (
                   <article
                     key={p.id}
-                    className="overflow-hidden rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-support sm:p-8"
+                    className="overflow-hidden rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-support sm:p-8 print:rounded-none print:p-0 print:shadow-none print:ring-0"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-support pb-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-support pb-5 print:hidden">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="font-display text-2xl font-bold text-ink">
@@ -288,7 +288,7 @@ function PetPortalContent() {
                       </Link>
                     </div>
 
-                    <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 print:hidden">
                       <div className="rounded-2xl bg-mint p-3.5">
                         <dt className="text-xs font-medium text-sage">Raza</dt>
                         <dd className="mt-0.5 font-semibold text-ink">
@@ -310,7 +310,7 @@ function PetPortalContent() {
                     </dl>
 
                     {p.notes && (
-                      <div className="mt-5 rounded-2xl bg-mint/70 p-4 text-sm text-sage ring-1 ring-support">
+                      <div className="mt-5 rounded-2xl bg-mint/70 p-4 text-sm text-sage ring-1 ring-support print:hidden">
                         <p className="text-xs font-bold uppercase tracking-wide text-brand">
                           Notas de la mascota
                         </p>
@@ -322,7 +322,7 @@ function PetPortalContent() {
 
                     <VaccineCard patient={p} />
 
-                    <div className="mt-6">
+                    <div className="mt-6 print:hidden">
                       <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-brand">
                         <Clock size={16} weight="duotone" />
                         Próximas fechas
@@ -362,7 +362,7 @@ function PetPortalContent() {
                       )}
                     </div>
 
-                    <div className="mt-6">
+                    <div className="mt-6 print:hidden">
                       <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-brand">
                         <ClockCounterClockwise size={16} weight="duotone" />
                         Historial de atenciones
@@ -399,7 +399,7 @@ function PetPortalContent() {
                     </div>
 
                     {done.length > 0 && (
-                      <div className="mt-6">
+                      <div className="mt-6 print:hidden">
                         <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-sage">
                           <CheckCircle size={16} weight="duotone" />
                           Hitos realizados anteriormente
