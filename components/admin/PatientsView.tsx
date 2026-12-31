@@ -625,113 +625,163 @@ export default function PatientsView({ query }: { query: string }) {
 
             {/* Próximas fechas / hitos para el portal del dueño */}
             <div className="mt-6 rounded-2xl border border-support bg-mint/50 p-4">
-              <p className="text-[14px] font-semibold text-ink">
-                Próximas fechas y Carnet Digital de Vacunas
-              </p>
-              <p className="mt-0.5 text-[12px] text-sage">
-                El dueño podrá ver este calendario y sus vacunas desde su portal.
-              </p>
+              <div>
+                <p className="text-[14px] font-semibold text-ink">
+                  Próximas fechas y Carnet Digital de Vacunas
+                </p>
+                <p className="mt-0.5 text-[12px] text-sage">
+                  El dueño podrá ver este calendario y sus vacunas desde su portal.
+                </p>
+              </div>
 
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[140px_1fr_140px_auto]">
-                <select
-                  value={newMilestone.kind}
-                  onChange={(e) =>
-                    setNewMilestone({
-                      ...newMilestone,
-                      kind: e.target.value as MilestoneKind,
-                    })
-                  }
-                  className="rounded-xl border border-support bg-white px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand"
-                >
-                  {(Object.keys(MILESTONE_LABEL) as MilestoneKind[]).map((k) => (
-                    <option key={k} value={k}>
-                      {MILESTONE_LABEL[k]}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={newMilestone.title}
-                  onChange={(e) =>
-                    setNewMilestone({ ...newMilestone, title: e.target.value })
-                  }
-                  placeholder="Ej: Vacuna séxtuple"
-                  className="rounded-xl border border-support bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-brand"
-                />
-                <input
-                  type="date"
-                  value={newMilestone.dueDate}
-                  onChange={(e) =>
-                    setNewMilestone({
-                      ...newMilestone,
-                      dueDate: e.target.value,
-                    })
-                  }
-                  title="Fecha programada o próxima dosis"
-                  className="rounded-xl border border-support bg-white px-2.5 py-2 text-[13px] text-ink outline-none focus:border-brand"
-                />
-                <button
-                  type="button"
-                  onClick={addMilestone}
-                  className="inline-flex items-center justify-center rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-brand-soft"
-                >
-                  <Plus size={16} weight="bold" />
-                </button>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <label className="flex flex-col gap-1 sm:col-span-4">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-sage">
+                    Tipo
+                  </span>
+                  <select
+                    value={newMilestone.kind}
+                    onChange={(e) =>
+                      setNewMilestone({
+                        ...newMilestone,
+                        kind: e.target.value as MilestoneKind,
+                      })
+                    }
+                    className="rounded-xl border border-support bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                  >
+                    {(Object.keys(MILESTONE_LABEL) as MilestoneKind[]).map((k) => (
+                      <option key={k} value={k}>
+                        {MILESTONE_LABEL[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1 sm:col-span-8">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-sage">
+                    Nombre / descripción *
+                  </span>
+                  <input
+                    type="text"
+                    value={newMilestone.title}
+                    onChange={(e) =>
+                      setNewMilestone({ ...newMilestone, title: e.target.value })
+                    }
+                    placeholder="Ej: Vacuna séxtuple o triple felina"
+                    className="rounded-xl border border-support bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 sm:col-span-6">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-sage">
+                    Próxima dosis / fecha programada *
+                  </span>
+                  <input
+                    type="date"
+                    value={newMilestone.dueDate}
+                    onChange={(e) =>
+                      setNewMilestone({
+                        ...newMilestone,
+                        dueDate: e.target.value,
+                      })
+                    }
+                    className="rounded-xl border border-support bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                  />
+                </label>
+
+                <div className="flex items-end sm:col-span-6">
+                  <button
+                    type="button"
+                    onClick={addMilestone}
+                    disabled={!newMilestone.title.trim() || !newMilestone.dueDate}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Plus size={16} weight="bold" />
+                    Agregar a la ficha
+                  </button>
+                </div>
               </div>
 
               {/* Campos opcionales solo para vacunas (Carnet Digital) */}
               {newMilestone.kind === "vacuna" && (
-                <div className="mt-2 grid grid-cols-1 gap-2 rounded-xl border border-brand/15 bg-white/70 p-2.5 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    value={newMilestone.brand ?? ""}
-                    onChange={(e) =>
-                      setNewMilestone({
-                        ...newMilestone,
-                        brand: e.target.value,
-                      })
-                    }
-                    placeholder="Marca (ej: Nobivac DHPPi)"
-                    className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    type="text"
-                    value={newMilestone.lot ?? ""}
-                    onChange={(e) =>
-                      setNewMilestone({
-                        ...newMilestone,
-                        lot: e.target.value,
-                      })
-                    }
-                    placeholder="Lote / Serie (opcional)"
-                    className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
-                  />
-                  <input
-                    type="date"
-                    value={newMilestone.appliedDate ?? ""}
-                    onChange={(e) =>
-                      setNewMilestone({
-                        ...newMilestone,
-                        appliedDate: e.target.value,
-                      })
-                    }
-                    title="Fecha real aplicada (déjalo vacío si es solo próxima dosis)"
-                    className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand"
-                  />
+                <div className="mt-3 rounded-xl border border-brand/15 bg-white/80 p-3">
+                  <p className="text-[12px] font-semibold text-brand">
+                    Datos para el Carnet Digital (opcional)
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-sage">
+                    Si dejas &quot;Fecha aplicada&quot; vacía, la vacuna quedará como{" "}
+                    <strong className="text-ink">Pendiente</strong>. Si la completas, se marcará como{" "}
+                    <strong className="text-emerald-700">Aplicada</strong> con sello digital.
+                  </p>
+
+                  <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-sage">
+                        Marca
+                      </span>
+                      <input
+                        type="text"
+                        value={newMilestone.brand ?? ""}
+                        onChange={(e) =>
+                          setNewMilestone({
+                            ...newMilestone,
+                            brand: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: Nobivac DHPPi"
+                        className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-sage">
+                        Lote / Serie
+                      </span>
+                      <input
+                        type="text"
+                        value={newMilestone.lot ?? ""}
+                        onChange={(e) =>
+                          setNewMilestone({
+                            ...newMilestone,
+                            lot: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: A123B45"
+                        className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-sage">
+                        Fecha aplicada
+                      </span>
+                      <input
+                        type="date"
+                        value={newMilestone.appliedDate ?? ""}
+                        onChange={(e) =>
+                          setNewMilestone({
+                            ...newMilestone,
+                            appliedDate: e.target.value,
+                          })
+                        }
+                        className="rounded-lg border border-support bg-white px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                      />
+                    </label>
+                  </div>
                 </div>
               )}
 
               {(form.milestones ?? []).length > 0 && (
-                <ul className="mt-3 flex flex-col gap-2">
+                <ul className="mt-4 flex flex-col gap-2">
                   {(form.milestones ?? []).map((m) => (
                     <li
                       key={m.id}
-                      className="flex items-start justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[13px] ring-1 ring-support"
+                      className="flex items-start justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13px] ring-1 ring-support"
                     >
                       <button
                         type="button"
                         onClick={() => toggleMilestone(m.id)}
-                        className="flex flex-1 items-start gap-2 text-left"
+                        className="flex flex-1 items-start gap-2.5 text-left"
                       >
                         <span
                           className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
@@ -767,8 +817,8 @@ export default function PatientsView({ query }: { query: string }) {
                               </p>
                             )}
                         </div>
-                        <span className="ml-auto shrink-0 tabular-nums text-[12px] text-sage">
-                          {m.dueDate}
+                        <span className="ml-auto shrink-0 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-sage">
+                          {formatDateCL(m.dueDate)}
                         </span>
                       </button>
                       <button
