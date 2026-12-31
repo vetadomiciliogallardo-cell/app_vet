@@ -81,6 +81,25 @@ async function deleteRow(table: string, id: string) {
   await supabase.from(table).delete().eq("id", id);
 }
 
+function saveDisplayName(user: {
+  email?: string;
+  user_metadata?: { display_name?: string; full_name?: string };
+}) {
+  const displayName =
+    user.user_metadata?.display_name ||
+    user.user_metadata?.full_name ||
+    user.email ||
+    "Administración";
+
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem("vetadomicilio:user", displayName);
+    } catch {
+      /* noop */
+    }
+  }
+}
+
 export const useStore = create<Store>((set, get) => ({
   appointments: [],
   records: [],
@@ -98,7 +117,12 @@ export const useStore = create<Store>((set, get) => ({
     try {
       // 1. Verificar si existe una sesión real en Supabase Auth
       const { data: sessionData } = await supabase.auth.getSession();
-      const authed = !!sessionData.session?.user;
+      const user = sessionData.session?.user;
+      const authed = !!user;
+
+      if (user) {
+        saveDisplayName(user);
+      }
 
       // 2. Cargar siempre la configuración pública (servicios, comunas, horarios)
       const settRes = await supabase
@@ -205,6 +229,8 @@ export const useStore = create<Store>((set, get) => ({
         error: "Correo o contraseña incorrectos.",
       };
     }
+
+    saveDisplayName(data.session.user);
 
     set({ authed: true });
     // Recargar el store ahora que el usuario está autenticado
