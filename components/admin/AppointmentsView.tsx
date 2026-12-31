@@ -17,6 +17,16 @@ import {
   type AppointmentStatus,
   type Species,
 } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
+
+async function getAuthHeaders(): Promise<HeadersInit> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 const STATUSES: AppointmentStatus[] = [
   "pendiente",
@@ -176,7 +186,7 @@ export default function AppointmentsView({ query }: { query: string }) {
           try {
             await fetch("/api/calendar", {
               method: "DELETE",
-              headers: { "Content-Type": "application/json" },
+              headers: await getAuthHeaders(),
               body: JSON.stringify({ eventId: updated.calendarEventId }),
             });
             nextCalendarEventId = undefined;
@@ -190,7 +200,7 @@ export default function AppointmentsView({ query }: { query: string }) {
           try {
             const res = await fetch("/api/calendar", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: await getAuthHeaders(),
               body: JSON.stringify(updated),
             });
             const data = await res.json();
@@ -316,7 +326,7 @@ export default function AppointmentsView({ query }: { query: string }) {
                               try {
                                 const res = await fetch("/api/calendar", {
                                   method: "POST",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: await getAuthHeaders(),
                                   body: JSON.stringify(a),
                                 });
                                 const data = await res.json();
@@ -335,7 +345,7 @@ export default function AppointmentsView({ query }: { query: string }) {
                               try {
                                 await fetch("/api/calendar", {
                                   method: "DELETE",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: await getAuthHeaders(),
                                   body: JSON.stringify({
                                     eventId: a.calendarEventId,
                                   }),
@@ -415,7 +425,7 @@ export default function AppointmentsView({ query }: { query: string }) {
                             if (a.calendarEventId) {
                               await fetch("/api/calendar", {
                                 method: "DELETE",
-                                headers: { "Content-Type": "application/json" },
+                                headers: await getAuthHeaders(),
                                 body: JSON.stringify({
                                   eventId: a.calendarEventId,
                                 }),

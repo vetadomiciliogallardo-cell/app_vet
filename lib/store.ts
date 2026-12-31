@@ -18,8 +18,6 @@ import {
   SEED_SUPPLIES,
 } from "./seed";
 
-const AUTH_KEY = "vetadomicilio:auth:v1";
-
 interface Data {
   appointments: Appointment[];
   records: ClinicalRecord[];
@@ -45,9 +43,12 @@ function seedData(): Data {
 interface Store extends Data {
   hydrated: boolean;
   authed: boolean;
-  hydrate: () => Promise<void>;
-  login: (user: string, pass: string) => boolean;
-  logout: () => void;
+  hydrate: (force?: boolean) => Promise<void>;
+  login: (
+    email: string,
+    pass: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
 
   addAppointment: (
     input: Omit<Appointment, "id" | "code" | "createdAt" | "status">
@@ -89,44 +90,22 @@ export const useStore = create<Store>((set, get) => ({
   hydrated: false,
   authed: false,
 
-  hydrate: async () => {
-    if (get().hydrated) return;
-
-    let authed = false;
-    if (typeof window !== "undefined") {
-      try {
-        authed = window.localStorage.getItem(AUTH_KEY) === "1";
-      } catch {
-        /* noop */
-      }
-    }
+  hydrate: async (force = false) => {
+    if (get().hydrated && !force) return;
 
     const fallback = seedData();
 
     try {
-      const [apptsRes, recsRes, supsRes, patsRes, settRes] = await Promise.all([
-        supabase.from("appointments").select("id, data").order("created_at", { ascending: false }),
-        supabase.from("clinical_records").select("id, data").order("created_at", { ascending: false }),
-        supabase.from("supplies").select("id, data").order("created_at", { ascending: false }),
-        supabase.from("patients").select("id, data").order("created_at", { ascending: false }),
-        supabase.from("app_settings").select("data").eq("id", "default").maybeSingle(),
-      ]);
+      // 1. Verificar si existe una sesión real en Supabase Auth
+      const { data: sessionData } = await supabase.auth.getSession();
+      const authed = !!sessionData.session?.user;
 
-      const appointments = !apptsRes.error && apptsRes.data
-        ? apptsRes.data.map((row) => row.data as Appointment)
-        : [];
-
-      const records = !recsRes.error && recsRes.data
-        ? recsRes.data.map((row) => row.data as ClinicalRecord)
-        : [];
-
-      const supplies = !supsRes.error && supsRes.data
-        ? supsRes.data.map((row) => row.data as Supply)
-        : [];
-
-      const patients = !patsRes.error && patsRes.data
-        ? patsRes.data.map((row) => row.data as Patient)
-        : [];
+      // 2. Cargar siempre la configuración pública (servicios, comunas, horarios)
+      const settRes = await supabase
+        .from("app_settings")
+        .select("data")
+        .eq("id", "default")
+        .maybeSingle();
 
       const remoteSettings = settRes.data?.data as Partial<Settings> | undefined;
       const settings: Settings = {
@@ -138,11 +117,59 @@ export const useStore = create<Store>((set, get) => ({
         },
       };
 
-      if (!settRes.error && !settRes.data) {
-        await supabase
-          .from("app_settings")
-          .upsert({ id: "default", data: settings });
+      // 3. Si NO hay sesión, no descargamos datos privados
+      if (!authed) {
+        set({
+          appointments: [],
+          records: [],
+          supplies: [],
+          patients: [],
+          settings,
+          authed: false,
+          hydrated: true,
+        });
+        return;
       }
+
+      // 4. Si hay sesión de admin, cargamos las tablas privadas
+      const [apptsRes, recsRes, supsRes, patsRes] = await Promise.all([
+        supabase
+          .from("appointments")
+          .select("id, data")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("clinical_records")
+          .select("id, data")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("supplies")
+          .select("id, data")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("patients")
+          .select("id, data")
+          .order("created_at", { ascending: false }),
+      ]);
+
+      const appointments =
+        !apptsRes.error && apptsRes.data
+          ? apptsRes.data.map((row) => row.data as Appointment)
+          : [];
+
+      const records =
+        !recsRes.error && recsRes.data
+          ? recsRes.data.map((row) => row.data as ClinicalRecord)
+          : [];
+
+      const supplies =
+        !supsRes.error && supsRes.data
+          ? supsRes.data.map((row) => row.data as Supply)
+          : [];
+
+      const patients =
+        !patsRes.error && patsRes.data
+          ? patsRes.data.map((row) => row.data as Patient)
+          : [];
 
       set({
         appointments,
@@ -150,7 +177,7 @@ export const useStore = create<Store>((set, get) => ({
         supplies,
         patients,
         settings,
-        authed,
+        authed: true,
         hydrated: true,
       });
     } catch {
@@ -160,30 +187,47 @@ export const useStore = create<Store>((set, get) => ({
         supplies: [],
         patients: [],
         settings: fallback.settings,
-        authed,
+        authed: false,
         hydrated: true,
       });
     }
   },
 
-  login: () => {
-    try {
-      window.localStorage.setItem(AUTH_KEY, "1");
-    } catch {
-      /* noop */
+  login: async (email, pass) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password: pass,
+    });
+
+    if (error || !data.session) {
+      return {
+        ok: false,
+        error: "Correo o contraseña incorrectos.",
+      };
     }
+
     set({ authed: true });
-    return true;
+    // Recargar el store ahora que el usuario está autenticado
+    await get().hydrate(true);
+    return { ok: true };
   },
 
-  logout: () => {
-    try {
-      window.localStorage.removeItem(AUTH_KEY);
-      window.sessionStorage.removeItem("vetadomicilio:user");
-    } catch {
-      /* noop */
+  logout: async () => {
+    await supabase.auth.signOut();
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem("vetadomicilio:user");
+      } catch {
+        /* noop */
+      }
     }
-    set({ authed: false });
+    set({
+      authed: false,
+      appointments: [],
+      records: [],
+      supplies: [],
+      patients: [],
+    });
   },
 
   addAppointment: (input) => {

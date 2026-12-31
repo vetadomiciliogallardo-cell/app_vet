@@ -4,26 +4,27 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, LockKey, PawPrint, Eye, EyeSlash } from "@phosphor-icons/react";
 import { Logo } from "@/components/Logo";
-import { supabase } from "@/lib/supabase";
+import { useStore } from "@/lib/store";
 
 export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
-  const [user, setUser] = useState("");
+  const login = useStore((s) => s.login);
+  const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setUser("");
+    setEmail("");
     setPass("");
   }, []);
 
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const username = user.trim();
+    const cleanEmail = email.trim();
 
-    if (!username || !pass) {
-      setError("Ingresa tu usuario y contraseña.");
+    if (!cleanEmail || !pass) {
+      setError("Ingresa tu correo y contraseña.");
       return;
     }
 
@@ -31,36 +32,16 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
     setLoading(true);
 
     try {
-      const { data, error: dbError } = await supabase
-        .from("admin_users")
-        .select("id, username, full_name, password_hash")
-        .eq("username", username)
-        .single();
+      const res = await login(cleanEmail, pass);
 
-      if (dbError || !data) {
-        setError("Usuario o contraseña incorrectos.");
-        setLoading(false);
+      if (!res.ok) {
+        setError(res.error || "Correo o contraseña incorrectos.");
         return;
-      }
-
-      if (data.password_hash !== pass) {
-        setError("Usuario o contraseña incorrectos.");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        window.sessionStorage.setItem(
-          "vetadomicilio:user",
-          data.full_name || data.username
-        );
-      } catch {
-        /* sessionStorage no disponible */
       }
 
       onSuccess();
     } catch {
-      setError("No se pudo conectar con la base de datos. Intenta nuevamente.");
+      setError("No se pudo iniciar sesión. Intenta nuevamente.");
     } finally {
       setLoading(false);
     }
@@ -93,18 +74,20 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
             Inicia sesión
           </h2>
           <p className="mt-2 text-[15px] text-sage">
-            Ingresa con tu usuario y contraseña de administración.
+            Ingresa con tu correo y contraseña de administración.
           </p>
 
           <form onSubmit={submitLogin} className="mt-8 flex flex-col gap-5">
             <label className="block">
               <span className="mb-1.5 block text-[14px] font-semibold text-ink">
-                Usuario
+                Correo electrónico
               </span>
               <input
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
-                autoComplete="username"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                placeholder="doctora@vetdom.cl"
                 disabled={loading}
                 className="w-full rounded-2xl border border-support bg-white px-4 py-3 text-[16px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:opacity-60"
               />
