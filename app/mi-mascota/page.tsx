@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,7 +9,6 @@ import {
   CalendarBlank,
   CheckCircle,
   Clock,
-  Warning,
   WhatsappLogo,
   ArrowLeft,
   ArrowRight,
@@ -19,7 +18,7 @@ import {
   TestTube,
   ClockCounterClockwise,
 } from "@phosphor-icons/react";
-import { useData, useStore } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { waLink } from "@/lib/dates";
 import {
   MILESTONE_LABEL,
@@ -71,39 +70,68 @@ function formatDateCL(iso: string) {
 
 function PetPortalContent() {
   const searchParams = useSearchParams();
-  const hydrateData = useData((s) => s.hydrate);
-  const patients = useData((s) => s.patients);
-  const appointments = useData((s) => s.appointments);
   const hydrateStore = useStore((s) => s.hydrate);
   const whatsapp = useStore((s) => s.settings.contact.whatsapp);
 
   const [mounted, setMounted] = useState(false);
   const [phoneInput, setPhoneInput] = useState("");
   const [activePhone, setActivePhone] = useState("");
+  const [matchedPets, setMatchedPets] = useState<Patient[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
+  const fetchPetData = useCallback(async (rawPhone: string) => {
+    const clean = rawPhone.trim();
+    if (!clean) return;
+
+    setLoading(true);
+    setSearchError("");
+    setActivePhone(clean);
+
+    try {
+      const res = await fetch(
+        `/api/mi-mascota?tel=${encodeURIComponent(clean)}`
+      );
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        setMatchedPets([]);
+        setAppointments([]);
+        setSearchError(
+          data.error || "No se pudo consultar la ficha en este momento."
+        );
+        return;
+      }
+
+      setMatchedPets(data.patients ?? []);
+      setAppointments(data.appointments ?? []);
+    } catch {
+      setMatchedPets([]);
+      setAppointments([]);
+      setSearchError("Error de conexión. Intenta nuevamente.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    hydrateData();
     hydrateStore();
     setMounted(true);
 
     const telParam = searchParams.get("tel");
     if (telParam) {
       setPhoneInput(telParam);
-      setActivePhone(telParam);
+      void fetchPetData(telParam);
     }
-  }, [hydrateData, hydrateStore, searchParams]);
-
-  const matchedPets: Patient[] = useMemo(() => {
-    if (!activePhone.trim()) return [];
-    return patients.filter((p) => phonesMatch(p.phone, activePhone));
-  }, [patients, activePhone]);
+  }, [hydrateStore, searchParams, fetchPetData]);
 
   const getPetHistory = (pet: Patient): Appointment[] => {
     const targetName = normalizeText(pet.pet);
     return appointments
       .filter((a) => {
         if (a.status !== "realizada") return false;
-        if (!phonesMatch(a.phone, pet.phone)) return false;
+        if (a.phone && !phonesMatch(a.phone, pet.phone)) return false;
         const mainMatch = normalizeText(a.pet) === targetName;
         const extraMatch = (a.additionalPets ?? []).some(
           (ep) => normalizeText(ep.pet) === targetName
@@ -115,7 +143,7 @@ function PetPortalContent() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setActivePhone(phoneInput.trim());
+    void fetchPetData(phoneInput);
   };
 
   return (
@@ -173,22 +201,34 @@ function PetPortalContent() {
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
                 placeholder="Ej: +56 9 8765 4321 o 987654321"
-                className="w-full rounded-2xl border border-support bg-mint py-3 pl-11 pr-4 text-[15px] text-ink outline-none placeholder:text-sage/70 focus:border-brand focus:ring-2 focus:ring-brand/15"
+                disabled={loading}
+                className="w-full rounded-2xl border border-support bg-mint py-3 pl-11 pr-4 text-[15px] text-ink outline-none placeholder:text-sage/70 focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:opacity-60"
               />
             </div>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-soft"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-soft disabled:opacity-60"
             >
-              Buscar ficha
-              <ArrowRight size={16} weight="bold" />
+              {loading ? "Buscando..." : "Buscar ficha"}
+              {!loading && <ArrowRight size={16} weight="bold" />}
             </button>
           </form>
         </header>
 
         {mounted && activePhone && (
           <section className="mt-8 flex flex-col gap-6">
-            {matchedPets.length === 0 ? (
+            {loading ? (
+              <div className="rounded-[24px] bg-white p-8 text-center text-sm text-sage ring-1 ring-support">
+                Buscando la ficha de tu mascota...
+              </div>
+            ) : searchError ? (
+              <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-support">
+                <p className="font-display text-lg font-bold text-ink">
+                  {searchError}
+                </p>
+              </div>
+            ) : matchedPets.length === 0 ? (
               <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-support">
                 <p className="font-display text-xl font-bold text-ink">
                   No encontramos mascotas con ese número
